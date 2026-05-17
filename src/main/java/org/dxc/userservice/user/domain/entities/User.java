@@ -1,0 +1,417 @@
+package org.dxc.userservice.user.domain.entities;
+
+import org.dxc.userservice.shared.domain.entities.AggregateRoot;
+import org.dxc.userservice.shared.domain.exceptions.InvalidEntityStateTransitionException;
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.domain.enums.UserStatus;
+import org.dxc.userservice.user.domain.events.*;
+import org.dxc.userservice.user.domain.valueobjects.*;
+
+import java.time.Instant;
+import java.util.*;
+
+/**
+ * Aggregate Root for the User bounded context.
+ *
+ * <p>Invariants enforced here:
+ * <ul>
+ *   <li>Email is immutable once set — changing it requires a dedicated admin operation
+ *       that is out of scope for v1.</li>
+ *   <li>Status transitions follow a strict FSM enforced by {@code requireStatus}.</li>
+ *   <li>A role cannot be assigned twice — the domain rejects duplicate assignments.</li>
+ *   <li>A role cannot be revoked if the user does not hold it.</li>
+ *   <li>Domain events are accumulated internally and pulled atomically via
+ *       {@link #pullDomainEvents()} after each command.</li>
+ *   <li>No Spring, no Lombok, no Jakarta annotations — this class is 100% framework-free.</li>
+ * </ul>
+ *
+ * <h3>Construction</h3>
+ * <p>New users are created via the Step Builder returned by {@link #createUserBuilder()}.
+ * The Step Builder enforces at compile time that all mandatory fields are provided
+ * before {@code build()} can be called. Reconstitution from persistence is done
+ * via {@link #reconstitute(UUID, ExternalAuthId, FirstName, LastName, Email, PhoneNumber,
+ * Birthday, UserStatus, Set, Instant)}.
+ *
+ * <h3>Keycloak synchronization</h3>
+ * <p>The domain does NOT call Keycloak directly. Instead, it raises domain events
+ * ({@link UserCreatedEvent}, {@link RoleAssignedEvent}, etc.) that are picked up by
+ * the application layer. The Handler is responsible for calling the Keycloak adapter
+ * BEFORE saving the aggregate to ensure consistency.
+ */
+public final class User extends AggregateRoot<UUID> {
+
+    // ── Identity — immutable ──────────────────────────────────────────────────
+    private final Email email;
+    private final Instant createdAt;
+
+    // ── Keycloak link — set once after Keycloak registration ─────────────────
+    private ExternalAuthId externalAuthId;
+
+    // ── Mutable state — domain-method access only, no public setters ──────────
+    private FirstName firstName;
+    private LastName lastName;
+    private Birthday birthday;
+    private PhoneNumber phone;
+    private UserStatus status;
+
+    // ── Roles — managed via assignRole / revokeRole ───────────────────────────
+    private final Set<UserRole> roles;
+
+    // =========================================================================
+    // Constructors — private, only accessed via static factory methods
+    // =========================================================================
+
+    /**
+     * Creation constructor — called by the Step Builder.
+     * Generates a new UUID, sets status to ACTIVE, stamps createdAt.
+     * Raises {@link UserCreatedEvent}.
+     */
+    private User(FirstName firstName,
+                 LastName lastName,
+                 Email email,
+                 PhoneNumber phone,
+                 Birthday birthday) {
+        super(UUID.randomUUID());
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.email = email;
+        this.phone = phone;
+        this.birthday = birthday;
+        this.status = UserStatus.ACTIVE;
+        this.roles = new HashSet<>();
+        this.createdAt = Instant.now();
+
+        raiseDomainEvents(new UserCreatedEvent(
+                this.id,
+                this.firstName,
+                this.lastName,
+                this.email,
+                this.phone,
+                this.birthday,
+                this.createdAt));
+    }
+
+    /**
+     * Reconstitution constructor — called exclusively by the infrastructure mapper.
+     * Restores full aggregate state from persistence. No events are raised.
+     */
+    private User(UUID id,
+                 ExternalAuthId externalAuthId,
+                 FirstName firstName,
+                 LastName lastName,
+                 Email email,
+                 PhoneNumber phone,
+                 Birthday birthday,
+                 UserStatus status,
+                 Set<UserRole> roles,
+                 Instant createdAt) {
+        super(id);
+        this.externalAuthId = externalAuthId;
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.email = email;
+        this.phone = phone;
+        this.birthday = birthday;
+        this.status = status;
+        this.roles = new HashSet<>(roles);
+        this.createdAt = createdAt;
+    }
+
+    // =========================================================================
+    // Static factory methods
+    // =========================================================================
+
+    /**
+     * Entry point for creating a new User.
+     * Returns the first Step of the Step Builder — compile-time enforcement
+     * of all mandatory fields before {@code build()} is reachable.
+     *
+     * <p>Usage:
+     * <pre>{@code
+     * User user = User.createUserBuilder()
+     *     .firstName(FirstName.of("Fatima"))
+     *     .lastName(LastName.of("Zahrae"))
+     *     .email(Email.of("fatima@example.com"))
+     *     .phone(PhoneNumber.of("+212600000000"))
+     *     .birthday(Birthday.of(LocalDate.of(1995, 3, 15)))
+     *     .build();
+     * }</pre>
+     */
+    public static FirstNameStep createUserBuilder() {
+        return new CreateUserSteps();
+    }
+
+    /**
+     * Reconstitutes a User from its persisted state.
+     * Called exclusively by the JPA mapper — never by domain or application code.
+     * No domain events are raised during reconstitution.
+     */
+    public static User reconstitute(UUID id,
+                                    ExternalAuthId externalAuthId,
+                                    FirstName firstName,
+                                    LastName lastName,
+                                    Email email,
+                                    PhoneNumber phone,
+                                    Birthday birthday,
+                                    UserStatus status,
+                                    Set<UserRole> roles,
+                                    Instant createdAt) {
+        return new User(id, externalAuthId, firstName, lastName, email,
+                phone, birthday, status, roles, createdAt);
+    }
+
+    // =========================================================================
+    // Domain operations — lifecycle
+    // =========================================================================
+
+    /**
+     * Links the Keycloak subject UUID to this user after successful Keycloak registration.
+     * Called by the application layer (CreateUserHandler) immediately after the Keycloak
+     * adapter creates the account.
+     *
+     * @param externalAuthId the Keycloak subject UUID returned by the Admin API
+     * @throws InvalidEntityStateTransitionException if externalAuthId is already set
+     */
+    public void linkExternalAuthId(ExternalAuthId externalAuthId) {
+        if (this.externalAuthId != null)
+            throw new InvalidEntityStateTransitionException(
+                    "Keycloak ID is already linked for user [" + this.id + "]. Cannot overwrite.");
+        this.externalAuthId = externalAuthId;
+    }
+
+    /**
+     * Activates an inactive user account.
+     * Raises {@link UserActivatedEvent} — the adapter listens and enables
+     * the Keycloak account.
+     *
+     * @throws InvalidEntityStateTransitionException if user is already ACTIVE
+     */
+    public void activate() {
+        requireStatus("activate", UserStatus.INACTIVE);
+        this.status = UserStatus.ACTIVE;
+        raiseDomainEvents(new UserActivatedEvent(this.id, this.externalAuthId, Instant.now()));
+    }
+
+    /**
+     * Deactivates an active user account.
+     * Raises {@link UserDeactivatedEvent} — the adapter listens and disables
+     * the Keycloak account so the user cannot authenticate.
+     *
+     * @throws InvalidEntityStateTransitionException if user is already INACTIVE
+     */
+    public void deactivate() {
+        requireStatus("deactivate", UserStatus.ACTIVE);
+        this.status = UserStatus.INACTIVE;
+        raiseDomainEvents(new UserDeactivatedEvent(this.id, this.externalAuthId, Instant.now()));
+    }
+
+    // =========================================================================
+    // Domain operations — profile update
+    // =========================================================================
+
+    /**
+     * Updates the user's mutable profile fields.
+     * Email is intentionally excluded — it is immutable in v1.
+     * Only non-null arguments are applied — null means "no change".
+     *
+     * @param newFirstName updated first name, or null to keep current
+     * @param newLastName  updated last name, or null to keep current
+     * @param newPhone     updated phone number, or null to keep current
+     * @param newBirthday  updated birthday, or null to keep current
+     */
+    public void updateProfile(FirstName newFirstName,
+                              LastName newLastName,
+                              PhoneNumber newPhone,
+                              Birthday newBirthday) {
+        if (newFirstName != null) this.firstName = newFirstName;
+        if (newLastName != null) this.lastName = newLastName;
+        if (newPhone != null) this.phone = newPhone;
+        if (newBirthday != null) this.birthday = newBirthday;
+
+        raiseDomainEvents(new UserUpdatedEvent(
+                this.id,
+                this.firstName,
+                this.lastName,
+                this.phone,
+                this.birthday,
+                Instant.now()));
+    }
+
+    // =========================================================================
+    // Domain operations — role management
+    // =========================================================================
+
+    /**
+     * Assigns a Keycloak realm role to this user.
+     * Raises {@link RoleAssignedEvent} — the adapter calls the Keycloak Admin API
+     * to synchronize the role assignment in the realm.
+     *
+     * @param role the role to assign
+     * @throws InvalidEntityStateTransitionException if the user already holds this role,
+     *                                               or if the account is INACTIVE
+     */
+    public void assignRole(UserRole role) {
+        requireStatus("assignRole", UserStatus.ACTIVE);
+        if (roles.contains(role))
+            throw new InvalidEntityStateTransitionException(
+                    "User [" + this.id + "] already holds role [" + role + "].");
+        roles.add(role);
+        raiseDomainEvents(new RoleAssignedEvent(this.id, this.externalAuthId, role, Instant.now()));
+    }
+
+    /**
+     * Revokes a Keycloak realm role from this user.
+     * Raises {@link RoleRevokedEvent} — the adapter calls the Keycloak Admin API
+     * to synchronize the revocation in the realm.
+     *
+     * @param role the role to revoke
+     * @throws InvalidEntityStateTransitionException if the user does not hold this role
+     */
+    public void revokeRole(UserRole role) {
+        if (!roles.contains(role))
+            throw new InvalidEntityStateTransitionException(
+                    "User [" + this.id + "] does not hold role [" + role + "]. Cannot revoke.");
+        roles.remove(role);
+        raiseDomainEvents(new RoleRevokedEvent(this.id, this.externalAuthId, role, Instant.now()));
+    }
+
+    // =========================================================================
+    // Guards
+    // =========================================================================
+
+    private void requireStatus(String operation, UserStatus required) {
+        if (this.status != required)
+            throw new InvalidEntityStateTransitionException(
+                    "Operation [" + operation + "] requires status [" + required
+                            + "] but current status is [" + this.status + "].");
+    }
+
+    // =========================================================================
+    // Getters — read-only access, no setters
+    // =========================================================================
+
+    public UUID getId() {
+        return id;
+    }
+
+    public ExternalAuthId getExternalAuthId() {
+        return externalAuthId;
+    }
+
+    public FirstName getFirstName() {
+        return firstName;
+    }
+
+    public LastName getLastName() {
+        return lastName;
+    }
+
+    public Email getEmail() {
+        return email;
+    }
+
+    public PhoneNumber getPhone() {
+        return phone;
+    }
+
+    public Birthday getBirthday() {
+        return birthday;
+    }
+
+    public UserStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns an unmodifiable view of the user's roles.
+     * Mutations must go through {@link #assignRole} / {@link #revokeRole}.
+     */
+    public Set<UserRole> getRoles() {
+        return Collections.unmodifiableSet(roles);
+    }
+
+    public boolean hasRole(UserRole role) {
+        return roles.contains(role);
+    }
+
+    public boolean isActive() {
+        return status == UserStatus.ACTIVE;
+    }
+
+    // =========================================================================
+    // Step Builder — compile-time enforcement of all mandatory fields
+    // =========================================================================
+
+    public interface FirstNameStep {
+        LastNameStep firstName(FirstName firstName);
+    }
+
+    public interface LastNameStep {
+        EmailStep lastName(LastName lastName);
+    }
+
+    public interface EmailStep {
+        PhoneStep email(Email email);
+    }
+
+    public interface PhoneStep {
+        BirthdayStep phone(PhoneNumber phone);
+    }
+
+    public interface BirthdayStep {
+        TerminalStep birthday(Birthday birthday);
+    }
+
+    public interface TerminalStep {
+        User build();
+    }
+
+    public static final class CreateUserSteps
+            implements FirstNameStep, LastNameStep, EmailStep, PhoneStep, BirthdayStep, TerminalStep {
+
+        private FirstName firstName;
+        private LastName lastName;
+        private Email email;
+        private PhoneNumber phone;
+        private Birthday birthday;
+
+        @Override
+        public LastNameStep firstName(FirstName firstName) {
+            this.firstName = firstName;
+            return this;
+        }
+
+        @Override
+        public EmailStep lastName(LastName lastName) {
+            this.lastName = lastName;
+            return this;
+        }
+
+        @Override
+        public PhoneStep email(Email email) {
+            this.email = email;
+            return this;
+        }
+
+        @Override
+        public BirthdayStep phone(PhoneNumber phone) {
+            this.phone = phone;
+            return this;
+        }
+
+        @Override
+        public TerminalStep birthday(Birthday birthday) {
+            this.birthday = birthday;
+            return this;
+        }
+
+        @Override
+        public User build() {
+            return new User(firstName, lastName, email, phone, birthday);
+        }
+    }
+}

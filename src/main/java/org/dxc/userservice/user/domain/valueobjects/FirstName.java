@@ -14,7 +14,7 @@ import org.dxc.userservice.user.domain.constraint.DomainConstraints;
  * </ul>
  *
  * <p>Leading/trailing whitespace is stripped. Internal whitespace is preserved
- * to support names like "Jean Claude" or "Mary Ann".
+ * to support names like "JeanClaude" or "Mary Ann".
  */
 public final class FirstName extends ValueObject {
 
