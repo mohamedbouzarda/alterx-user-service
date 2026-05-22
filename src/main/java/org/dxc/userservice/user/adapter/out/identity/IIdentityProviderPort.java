@@ -1,82 +1,79 @@
 package org.dxc.userservice.user.adapter.out.identity;
 
 import org.dxc.userservice.user.domain.enums.UserRole;
-import org.dxc.userservice.user.domain.valueobjects.*;
+import org.dxc.userservice.user.domain.valueobjects.Email;
+import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
+import org.dxc.userservice.user.domain.valueobjects.FirstName;
+import org.dxc.userservice.user.domain.valueobjects.LastName;
 
 /**
- * Output port for identity provider operations.
+ * Output port — contract for identity provider operations.
  *
- * <p>The domain and application layer use this port to manage user accounts
- * in the external identity provider (IdP). The concrete implementation is
- * swappable without touching any domain or application code:
- * <ul>
- *   <li>{@code IdentityProviderAdapter} in {@code adapter/out/identity/} — current implementation</li>
- *   <li>Swap the adapter for any other IdP without touching this interface</li>
- * </ul>
+ * <p>The application layer depends on this interface, never on the
+ * concrete implementation. Swapping the identity provider means
+ * providing a new implementation of this interface — zero changes
+ * to handlers, domain, or any other layer.
  *
- * <p>This port lives in the domain layer intentionally — the domain defines
- * WHAT it needs from an identity provider without knowing HOW it is done.
- *
- * <h3>Failure contract</h3>
- * <p>All methods throw {@code IdentityProviderException} (an
- * {@code AbstractApplicationException}) on IdP-side failures. The Handler
- * lets it propagate — the transaction rolls back and no DB state is persisted.
+ * <p>Implemented by {@code KeycloakIdentityProviderAdapter} today.
+ * Could be replaced by {@code Auth0IdentityProviderAdapter} or any
+ * other implementation without touching this contract.
  */
 public interface IIdentityProviderPort {
 
     /**
      * Creates a new user account in the identity provider.
+     * Returns the subject UUID assigned by the IdP.
      *
-     * @param firstName user's first name
-     * @param lastName  user's last name
-     * @param email     user's email — used as the username in the IdP
-     * @param password  temporary password (user will be prompted to change it on first login)
-     * @return the {@link ExternalAuthId} assigned by the IdP to this user
+     * @param firstName         user's first name
+     * @param lastName          user's last name
+     * @param email             user's email (used as username)
+     * @param temporaryPassword temporary password — user must change on first login
+     * @return the ExternalAuthId assigned by the identity provider
      */
-    ExternalAuthId createUser(FirstName firstName,
-                              LastName lastName,
-                              Email email,
-                              String password);
+    ExternalAuthId createUser(FirstName firstName, LastName lastName,
+                              Email email, String temporaryPassword);
 
     /**
      * Enables a previously disabled user account in the identity provider.
-     * The user will be able to authenticate again after this call.
+     * The user can authenticate again after this call.
      *
-     * @param externalAuthId the IdP subject UUID of the user to enable
+     * @param externalAuthId the IdP subject UUID
      */
     void enableUser(ExternalAuthId externalAuthId);
 
     /**
      * Disables a user account in the identity provider.
-     * The user will not be able to authenticate until the account is re-enabled.
+     * The user cannot authenticate until re-enabled.
      *
-     * @param externalAuthId the IdP subject UUID of the user to disable
+     * @param externalAuthId the IdP subject UUID
      */
     void disableUser(ExternalAuthId externalAuthId);
 
     /**
-     * Assigns a role to a user in the identity provider.
-     * Future tokens issued for this user will carry the assigned role.
+     * Assigns a realm role to the user in the identity provider.
+     * The role will appear in JWT tokens issued after this call.
      *
-     * @param externalAuthId the IdP subject UUID of the user
+     * @param externalAuthId the IdP subject UUID
      * @param role           the role to assign
      */
     void assignRole(ExternalAuthId externalAuthId, UserRole role);
 
     /**
-     * Revokes a role from a user in the identity provider.
-     * Future tokens issued for this user will no longer carry the revoked role.
+     * Revokes a realm role from the user in the identity provider.
+     * The role will be absent from JWT tokens issued after this call.
      *
-     * @param externalAuthId the IdP subject UUID of the user
+     * @param externalAuthId the IdP subject UUID
      * @param role           the role to revoke
      */
     void revokeRole(ExternalAuthId externalAuthId, UserRole role);
 
     /**
-     * Permanently deletes a user account from the identity provider.
-     * This operation is irreversible.
+     * Updates the user's display name in the identity provider.
+     * Called by UpdateUserHandler after profile changes are persisted.
      *
-     * @param externalAuthId the IdP subject UUID of the user to delete
+     * @param externalAuthId the IdP subject UUID
+     * @param firstName      updated first name
+     * @param lastName       updated last name
      */
-    void deleteUser(ExternalAuthId externalAuthId);
+    void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName);
 }
