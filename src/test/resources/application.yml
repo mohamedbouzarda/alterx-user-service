@@ -1,0 +1,78 @@
+spring:
+application:
+name: user-service-test
+
+# Testcontainers replaces the real datasource URL at runtime
+datasource:
+url: jdbc:postgresql://localhost:5432/test
+username: test
+password: test
+driver-class-name: org.postgresql.Driver
+
+jpa:
+hibernate:
+ddl-auto: validate
+show-sql: true
+open-in-view: false
+properties:
+hibernate:
+dialect: org.hibernate.dialect.PostgreSQLDialect
+
+flyway:
+enabled: true
+locations: classpath:db/migration
+
+# Disable Kafka auto-configuration in unit tests
+kafka:
+bootstrap-servers: localhost:9092
+consumer:
+auto-offset-reset: earliest
+
+# Disable Config Server
+cloud:
+config:
+enabled: false
+config:
+import: "optional:configserver:"
+
+# Disable Security for tests ? use @WithMockUser or jwt() in each test
+security:
+oauth2:
+resourceserver:
+jwt:
+issuer-uri: http://localhost:8080/realms/test
+
+# Disable Eureka in tests
+eureka:
+client:
+enabled: false
+register-with-eureka: false
+fetch-registry: false
+
+# Kafka topics ? still needed for KafkaOutboxPublisher bean to start
+kafka:
+topics:
+user-created: user.created
+user-updated: user.updated
+user-activated: user.activated
+user-deactivated: user.deactivated
+role-assigned: user.role.assigned
+role-revoked: user.role.revoked
+user-deleted: user.deleted
+
+outbox:
+batch-size: 50
+polling-interval-ms: 5000
+
+# Disable external IdP calls in tests ? mock IIdentityProviderPort
+KEYCLOAK_BASE_URL: http://localhost:8080
+KEYCLOAK_REALM: test
+KEYCLOAK_ADMIN_CLIENT_ID: test-client
+KEYCLOAK_ADMIN_CLIENT_SECRET: test-secret
+
+logging:
+level:
+root: WARN
+org.dxc.userservice: DEBUG
+org.hibernate.SQL: DEBUG
+org.flywaydb: INFO
