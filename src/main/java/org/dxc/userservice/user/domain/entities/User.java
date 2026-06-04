@@ -205,6 +205,21 @@ public final class User extends AggregateRoot<UUID> {
         raiseDomainEvents(new UserDeactivatedEvent(this.id, this.externalAuthId, Instant.now()));
     }
 
+    /**
+     * Soft-deletes the user account.
+     * Status transitions to DELETED — the row is kept for audit trail.
+     * Raises {@link UserDeletedEvent}.
+     *
+     * @throws InvalidEntityStateTransitionException if user is already DELETED
+     */
+    public void delete() {
+        if (this.status == UserStatus.DELETED)
+            throw new InvalidEntityStateTransitionException(
+                    "User [" + this.id + "] is already DELETED.");
+        this.status = UserStatus.DELETED;
+        raiseDomainEvents(new UserDeletedEvent(this.id, this.externalAuthId, Instant.now()));
+    }
+
     // =========================================================================
     // Domain operations — profile update
     // =========================================================================
