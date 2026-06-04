@@ -17,21 +17,14 @@ import java.util.UUID;
 
 /**
  * Spring Data JPA repository for the {@code users} table.
- *
- * <p>Never used directly by application handlers. All access goes through:
- * <ul>
- *   <li>{@code UserWriteJpaRepositoryAdapter} — commands (save, findById for mutation)</li>
- *   <li>Feature-specific read adapters — queries (per-slice read model implementations)</li>
- * </ul>
- *
- * <p>{@link QuerydslPredicateExecutor} enables dynamic predicate-based filtering
- * via {@code UserPredicateBuilder} for the filter_users feature.
+ * Never used directly by application handlers —
+ * all access goes through write and read adapters.
  */
 public interface IUserJpaRepository
         extends JpaRepository<UserJpaEntity, UUID>,
         QuerydslPredicateExecutor<UserJpaEntity> {
 
-    // ── Identity lookups — used by command handlers ───────────────────────────
+    // ── Write-side lookups ────────────────────────────────────────────────────
 
     Optional<UserJpaEntity> findByEmail(String email);
 
@@ -39,44 +32,53 @@ public interface IUserJpaRepository
 
     boolean existsByEmail(String email);
 
-    // ── Role-scoped pages — used by GetUsersByRole query slice ────────────────
+    // ── Read-side — role queries with projections ─────────────────────────────
 
     @Query("""
-            SELECT DISTINCT u FROM UserJpaEntity u
-            JOIN u.roles r
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
+            FROM UserJpaEntity u JOIN u.roles r
             WHERE r = :role
-              AND u.status = :status
             """)
-    Page<UserJpaEntity> findByRoleAndStatus(
+    Page<IUserSummaryProjection> findSummariesByRole(
             @Param("role") UserRole role,
+            Pageable pageable);
+
+    @Query("""
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
+            FROM UserJpaEntity u JOIN u.roles r
+            WHERE r = :role AND u.status = :status
+            """)
+    Page<IUserSummaryProjection> findSummariesByRoleAndStatus(
+            @Param("role")   UserRole role,
             @Param("status") UserStatus status,
             Pageable pageable);
 
-    @Query("""
-            SELECT DISTINCT u FROM UserJpaEntity u
-            JOIN u.roles r
-            WHERE r = :role
-            """)
-    Page<UserJpaEntity> findByRole(
-            @Param("role") UserRole role,
-            Pageable pageable);
-
-    // ── Summary projections — used by read adapters in query slices ───────────
-    //
-    // Returns only the columns needed for list views.
-    // Avoids loading the full entity (with its EAGER roles) for paginated lists.
+    // ── Read-side — filter query with projections (used by FilterUsers) ───────
 
     @Query("""
-            SELECT
-                u.id              AS id,
-                u.firstName       AS firstName,
-                u.lastName        AS lastName,
-                u.email           AS email,
-                u.phone           AS phone,
-                u.status          AS status,
-                u.domainCreatedAt AS createdAt
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
             FROM UserJpaEntity u
             WHERE u.id IN :ids
             """)
-    List<IUserSummaryProjection> findSummariesByIds(@Param("ids") List<UUID> ids);
+    Page<IUserSummaryProjection> findSummariesByIds(
+            @Param("ids") List<UUID> ids,
+            Pageable pageable);
 }
