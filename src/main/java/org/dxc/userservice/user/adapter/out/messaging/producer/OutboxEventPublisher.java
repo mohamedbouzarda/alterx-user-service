@@ -94,6 +94,7 @@ public class OutboxEventPublisher implements IEventPublisher {
             case UserUpdatedEvent e -> mapper.toIntegration(e);
             case UserActivatedEvent e -> mapper.toIntegration(e);
             case UserDeactivatedEvent e -> mapper.toIntegration(e);
+            case UserDeletedEvent e -> mapper.toIntegration(e);
             case RoleAssignedEvent e -> mapper.toIntegration(e);
             case RoleRevokedEvent e -> mapper.toIntegration(e);
             default -> null;

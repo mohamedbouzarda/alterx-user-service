@@ -48,6 +48,9 @@ public class KafkaOutboxPublisher {
     @Value("${kafka.topics.user-deactivated}")
     private String userDeactivatedTopic;
 
+    @Value("${kafka.topics.user-deleted}")
+    private String userDeletedTopic;
+
     @Value("${kafka.topics.role-assigned}")
     private String roleAssignedTopic;
 
@@ -104,6 +107,7 @@ public class KafkaOutboxPublisher {
             case "UserUpdatedIntegrationEvent" -> userUpdatedTopic;
             case "UserActivatedIntegrationEvent" -> userActivatedTopic;
             case "UserDeactivatedIntegrationEvent" -> userDeactivatedTopic;
+            case "UserDeletedIntegrationEvent" -> userDeletedTopic;
             case "RoleAssignedIntegrationEvent" -> roleAssignedTopic;
             case "RoleRevokedIntegrationEvent" -> roleRevokedTopic;
             default -> null;

@@ -18,23 +18,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * Keycloak implementation of {@link IIdentityProviderPort}.
  *
- * <p>This is the ONLY class in the entire codebase that knows about Keycloak.
- * If the identity provider changes (Auth0, Okta, custom), only this class
- * and {@link KeycloakAdminConfig} need to be replaced.
- *
- * <p>Package-private visibility on the config is intentional — nothing outside
- * this package should instantiate or reference Keycloak types directly.
- *
- * <h3>Error handling</h3>
- * <p>Keycloak Admin API errors (HTTP 409 Conflict, 404 Not Found) are mapped
- * to application-layer exceptions ({@link DuplicateResourceException},
- * {@link ResourceNotFoundException}) so the handler layer never sees
- * Keycloak-specific types.
+ * <p>This is the ONLY class in the codebase that knows about Keycloak.
+ * Replacing the IdP means replacing only this class and {@link KeycloakAdminConfig}.
  */
 @Component
 public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
@@ -49,8 +38,6 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         this.config = config;
     }
 
-    // ── Create user ───────────────────────────────────────────────────────────
-
     @Override
     public ExternalAuthId createUser(FirstName firstName, LastName lastName,
                                      Email email, String temporaryPassword) {
@@ -61,36 +48,22 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         user.setLastName(lastName.value());
         user.setEnabled(true);
         user.setEmailVerified(false);
-
-        CredentialRepresentation credential = new CredentialRepresentation();
-        credential.setType(CredentialRepresentation.PASSWORD);
-        credential.setValue(temporaryPassword);
-        credential.setTemporary(true); // forces password change on first login
-        user.setCredentials(List.of(credential));
+        user.setCredentials(List.of(buildCredential(temporaryPassword)));
 
         try (Response response = realm().users().create(user)) {
-            if (response.getStatus() == 409) {
+            if (response.getStatus() == 409)
                 throw new DuplicateResourceException(
                         "User with email [" + email.value() + "] already exists in the identity provider.");
-            }
-            if (response.getStatus() != 201) {
+            if (response.getStatus() != 201)
                 throw new IllegalStateException(
-                        "Identity provider returned unexpected status ["
-                                + response.getStatus() + "] when creating user [" + email.value() + "].");
-            }
+                        "Identity provider returned status [" + response.getStatus() + "].");
 
-            // Extract the Keycloak subject UUID from the Location header
             String location = response.getHeaderString("Location");
             String keycloakId = location.substring(location.lastIndexOf('/') + 1);
-
-            log.info("User [{}] created in identity provider with subject [{}]",
-                    email.value(), keycloakId);
-
+            log.info("User [{}] created in identity provider with subject [{}]", email.value(), keycloakId);
             return ExternalAuthId.of(keycloakId);
         }
     }
-
-    // ── Enable / Disable ─────────────────────────────────────────────────────
 
     @Override
     public void enableUser(ExternalAuthId externalAuthId) {
@@ -104,48 +77,38 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         log.info("User [{}] disabled in identity provider", externalAuthId.value());
     }
 
-    private void updateEnabled(ExternalAuthId externalAuthId, boolean enabled) {
-        UserRepresentation user = new UserRepresentation();
-        user.setEnabled(enabled);
-        realm().users().get(externalAuthId.value()).update(user);
-    }
-
-    // ── Role management ───────────────────────────────────────────────────────
-
     @Override
     public void assignRole(ExternalAuthId externalAuthId, UserRole role) {
-        RoleRepresentation roleRep = findRole(role);
-        realm().users()
-                .get(externalAuthId.value())
-                .roles()
-                .realmLevel()
-                .add(List.of(roleRep));
-        log.info("Role [{}] assigned to user [{}] in identity provider",
-                role.name(), externalAuthId.value());
+        realm().users().get(externalAuthId.value()).roles().realmLevel().add(List.of(findRole(role)));
+        log.info("Role [{}] assigned to user [{}]", role.name(), externalAuthId.value());
     }
 
     @Override
     public void revokeRole(ExternalAuthId externalAuthId, UserRole role) {
-        RoleRepresentation roleRep = findRole(role);
-        realm().users()
-                .get(externalAuthId.value())
-                .roles()
-                .realmLevel()
-                .remove(List.of(roleRep));
-        log.info("Role [{}] revoked from user [{}] in identity provider",
-                role.name(), externalAuthId.value());
+        realm().users().get(externalAuthId.value()).roles().realmLevel().remove(List.of(findRole(role)));
+        log.info("Role [{}] revoked from user [{}]", role.name(), externalAuthId.value());
     }
 
-    // ── Update profile ────────────────────────────────────────────────────────
-
     @Override
-    public void updateProfile(ExternalAuthId externalAuthId,
-                              FirstName firstName, LastName lastName) {
+    public void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName) {
         UserRepresentation user = new UserRepresentation();
         user.setFirstName(firstName.value());
         user.setLastName(lastName.value());
         realm().users().get(externalAuthId.value()).update(user);
-        log.info("Profile updated for user [{}] in identity provider", externalAuthId.value());
+        log.info("Profile updated for user [{}]", externalAuthId.value());
+    }
+
+    @Override
+    public void resetPassword(ExternalAuthId externalAuthId, String temporaryPassword) {
+        realm().users().get(externalAuthId.value())
+                .resetPassword(buildCredential(temporaryPassword));
+        log.info("Password reset for user [{}]", externalAuthId.value());
+    }
+
+    @Override
+    public void deleteUser(ExternalAuthId externalAuthId) {
+        realm().users().get(externalAuthId.value()).remove();
+        log.info("User [{}] deleted from identity provider", externalAuthId.value());
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -154,12 +117,24 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         return keycloak.realm(config.getRealm());
     }
 
+    private void updateEnabled(ExternalAuthId externalAuthId, boolean enabled) {
+        UserRepresentation user = new UserRepresentation();
+        user.setEnabled(enabled);
+        realm().users().get(externalAuthId.value()).update(user);
+    }
+
     private RoleRepresentation findRole(UserRole role) {
         RoleRepresentation roleRep = realm().roles().get(role.name()).toRepresentation();
-        if (roleRep == null) {
-            throw new ResourceNotFoundException(
-                    "Role [" + role.name() + "] not found in identity provider realm.");
-        }
+        if (roleRep == null)
+            throw new ResourceNotFoundException("Role [" + role.name() + "] not found in identity provider.");
         return roleRep;
+    }
+
+    private CredentialRepresentation buildCredential(String temporaryPassword) {
+        CredentialRepresentation credential = new CredentialRepresentation();
+        credential.setType(CredentialRepresentation.PASSWORD);
+        credential.setValue(temporaryPassword);
+        credential.setTemporary(true);
+        return credential;
     }
 }

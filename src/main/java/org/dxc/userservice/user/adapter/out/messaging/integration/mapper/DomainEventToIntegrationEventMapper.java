@@ -5,6 +5,8 @@ import org.dxc.userservice.user.domain.events.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Named;
 
+import java.util.UUID;
+
 /**
  * MapStruct mapper — converts domain events to integration events.
  *
@@ -52,6 +54,14 @@ public interface DomainEventToIntegrationEventMapper {
     default UserDeactivatedIntegrationEvent toIntegration(UserDeactivatedEvent event) {
         return new UserDeactivatedIntegrationEvent(
                 (java.util.UUID) event.getAggregateRootId(),
+                event.getExternalAuthId() != null ? event.getExternalAuthId().value() : null,
+                event.getOccurredOn()
+        );
+    }
+
+    default UserDeletedIntegrationEvent toIntegration(UserDeletedEvent event) {
+        return new UserDeletedIntegrationEvent(
+                (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId() != null ? event.getExternalAuthId().value() : null,
                 event.getOccurredOn()
         );
