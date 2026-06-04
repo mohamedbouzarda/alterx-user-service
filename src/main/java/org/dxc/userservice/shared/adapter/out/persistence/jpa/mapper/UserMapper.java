@@ -20,7 +20,7 @@ import org.mapstruct.*;
  * Auditing — they must never be set manually via the mapper.
  */
 @Mapper(componentModel = "spring")
-public interface IUserMapper {
+public interface UserMapper {
 
     // =========================================================================
     // Domain → JPA  (write adapter — save)

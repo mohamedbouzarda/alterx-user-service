@@ -1,6 +1,6 @@
 package org.dxc.userservice.shared.adapter.out.persistence.jpa.writes;
 
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.mapper.IUserMapper;
+import org.dxc.userservice.shared.adapter.out.persistence.jpa.mapper.UserMapper;
 import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
@@ -31,10 +31,10 @@ import java.util.UUID;
 public class UserWriteJpaRepositoryAdapter implements IUserRepository {
 
     private final IUserJpaRepository jpaRepository;
-    private final IUserMapper userMapper;
+    private final UserMapper userMapper;
 
     public UserWriteJpaRepositoryAdapter(IUserJpaRepository jpaRepository,
-                                         IUserMapper userMapper) {
+                                         UserMapper userMapper) {
         this.jpaRepository = jpaRepository;
         this.userMapper = userMapper;
     }

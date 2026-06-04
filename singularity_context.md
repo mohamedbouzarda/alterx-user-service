@@ -152,101 +152,19 @@ package org.dxc.userservice.shared.adapter.out.config;
 import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
 import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
 import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
-import org.springframework.beans.factory.config.BeanDefinition;
-import org.springframework.beans.factory.support.BeanDefinitionRegistry;
-import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
-import org.springframework.beans.factory.support.RootBeanDefinition;
-import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.type.filter.AssignableTypeFilter;
+import org.springframework.context.annotation.FilterType;
 
-import java.lang.reflect.Modifier;
-import java.util.Set;
-
-/**
- * Registers all application-layer handlers as Spring beans without
- * requiring {@code @Service} or {@code @Component} on handler classes.
- *
- * <p>Uses {@link AssignableTypeFilter} which matches transitively —
- * if {@code CreateUserHandler} implements {@code ICreateUserHandler}
- * which extends {@code IReturnCommandHandler}, the filter finds it.
- *
- * <p>Each handler is registered under TWO bean names:
- * <ul>
- *   <li>Its simple class name in camelCase (e.g. {@code createUserHandler})</li>
- *   <li>Its specific interface simple name in camelCase (e.g. {@code iCreateUserHandler})</li>
- * </ul>
- * This allows Spring to inject by either the generic or the specific interface.
- */
 @Configuration
-public class ApplicationLayerScannerConfig implements BeanDefinitionRegistryPostProcessor {
-
-    private static final String BASE_PACKAGE = "org.dxc.userservice";
-
-    @Override
-    public void postProcessBeanDefinitionRegistry(BeanDefinitionRegistry registry) {
-        scanAndRegister(registry, IVoidCommandHandler.class);
-        scanAndRegister(registry, IReturnCommandHandler.class);
-        scanAndRegister(registry, IQueryHandler.class);
-    }
-
-    private void scanAndRegister(BeanDefinitionRegistry registry, Class<?> handlerInterface) {
-        ClassPathScanningCandidateComponentProvider scanner =
-                new ClassPathScanningCandidateComponentProvider(false);
-        scanner.addIncludeFilter(new AssignableTypeFilter(handlerInterface));
-
-        Set<BeanDefinition> candidates = scanner.findCandidateComponents(BASE_PACKAGE);
-
-        for (BeanDefinition candidate : candidates) {
-            try {
-                Class<?> handlerClass = Class.forName(candidate.getBeanClassName());
-
-                // Skip interfaces and abstract classes
-                if (handlerClass.isInterface()
-                        || Modifier.isAbstract(handlerClass.getModifiers())) {
-                    continue;
-                }
-
-                // Register under the simple class name (e.g. "createUserHandler")
-                String beanName = toBeanName(handlerClass.getSimpleName());
-                if (!registry.containsBeanDefinition(beanName)) {
-                    RootBeanDefinition beanDef = new RootBeanDefinition(handlerClass);
-                    beanDef.setScope(BeanDefinition.SCOPE_SINGLETON);
-                    registry.registerBeanDefinition(beanName, beanDef);
-                }
-
-                // Also register an alias under each directly implemented interface name
-                // so Spring can inject by the specific sub-interface
-                // (e.g. ICreateUserHandler, IUpdateUserHandler, etc.)
-                for (Class<?> iface : handlerClass.getInterfaces()) {
-                    if (iface.equals(handlerInterface)) continue; // skip the generic one
-                    String aliasName = toBeanName(iface.getSimpleName());
-                    if (!registry.containsBeanDefinition(aliasName)) {
-                        registry.registerAlias(beanName, aliasName);
-                    }
-                }
-
-            } catch (ClassNotFoundException e) {
-                throw new IllegalStateException(
-                        "Failed to load handler class: " + candidate.getBeanClassName(), e);
-            }
-        }
-    }
-
-    /**
-     * Converts a PascalCase class name to a camelCase bean name.
-     * e.g. "CreateUserHandler" → "createUserHandler"
-     */
-    private String toBeanName(String className) {
-        if (className == null || className.isEmpty()) return className;
-        return Character.toLowerCase(className.charAt(0)) + className.substring(1);
-    }
-
-    @Override
-    public void postProcessBeanFactory(
-            org.springframework.beans.factory.config.ConfigurableListableBeanFactory beanFactory) {
-        // No additional processing needed
-    }
+@ComponentScan(
+        basePackages = "org.dxc.userservice",
+        includeFilters = @ComponentScan.Filter(
+                type = FilterType.ASSIGNABLE_TYPE,
+                classes = {IVoidCommandHandler.class, IReturnCommandHandler.class, IQueryHandler.class}
+        )
+)
+public class ApplicationLayerScannerConfig {
 }
 ```
 
@@ -382,86 +300,6 @@ public class SecurityConfig {
                     .toList();
         });
         return converter;
-    }
-}
-```
-
-### FILE: src/main/java/org/dxc/userservice/shared/adapter/out/config/TransactionalDecoratorProcessor.java
-```java
-package org.dxc.userservice.shared.adapter.out.config;
-
-import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
-import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
-import org.springframework.beans.BeansException;
-import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-
-import java.lang.reflect.Proxy;
-
-/**
- * BeanPostProcessor that wraps every command handler in a transactional proxy.
- *
- * <p>The proxy is created with ALL interfaces of the original bean — not just
- * {@link IVoidCommandHandler} or {@link IReturnCommandHandler}. This allows
- * Spring to inject the handler by its specific sub-interface
- * (e.g. {@code ICreateUserHandler}) in addition to the generic handler interface.
- *
- * <p>Without this, the proxy would only implement the generic interface and
- * Spring would fail to autowire by the specific sub-interface type.
- */
-@Component
-public class TransactionalDecoratorProcessor implements BeanPostProcessor {
-
-    private final TransactionTemplate transactionTemplate;
-
-    public TransactionalDecoratorProcessor(PlatformTransactionManager transactionManager) {
-        this.transactionTemplate = new TransactionTemplate(transactionManager);
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
-
-        // ── Wrap IVoidCommandHandler ──────────────────────────────────────────
-        if (bean instanceof IVoidCommandHandler<?> handler) {
-            // Use ALL interfaces so the proxy is injectable by specific sub-interface
-            Class<?>[] interfaces = bean.getClass().getInterfaces();
-            return Proxy.newProxyInstance(
-                    bean.getClass().getClassLoader(),
-                    interfaces,
-                    (proxy, method, args) -> {
-                        if ("handle".equals(method.getName())) {
-                            transactionTemplate.executeWithoutResult(
-                                    status -> ((IVoidCommandHandler<Object>) handler)
-                                            .handle(args[0]));
-                            return null;
-                        }
-                        return method.invoke(handler, args);
-                    }
-            );
-        }
-
-        // ── Wrap IReturnCommandHandler ────────────────────────────────────────
-        if (bean instanceof IReturnCommandHandler<?, ?> handler) {
-            // Use ALL interfaces so the proxy is injectable by specific sub-interface
-            Class<?>[] interfaces = bean.getClass().getInterfaces();
-            return Proxy.newProxyInstance(
-                    bean.getClass().getClassLoader(),
-                    interfaces,
-                    (proxy, method, args) -> {
-                        if ("handle".equals(method.getName())) {
-                            return transactionTemplate.execute(
-                                    status -> ((IReturnCommandHandler<Object, Object>) handler)
-                                            .handle(args[0]));
-                        }
-                        return method.invoke(handler, args);
-                    }
-            );
-        }
-
-        return bean;
     }
 }
 ```
@@ -1039,6 +877,112 @@ public final class UserPredicateBuilder {
 }
 ```
 
+### FILE: src/main/java/org/dxc/userservice/shared/adapter/out/persistence/jpa/reads/UserReadJpaRepositoryAdapter.java
+```java
+package org.dxc.userservice.shared.adapter.out.persistence.jpa.reads;
+
+import com.querydsl.core.types.Predicate;
+import org.dxc.userservice.shared.adapter.out.persistence.jpa.predicates.UserPredicateBuilder;
+import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.domain.enums.UserStatus;
+import org.dxc.userservice.user.features.queries.filter_users.application.UserFilter;
+import org.dxc.userservice.user.features.queries.filter_users.application.port.out.IFilterUsersReadModel;
+import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.out.IGetUsersByRoleReadModel;
+import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Shared JPA read adapter — implements all user query read models.
+ *
+ * <p>Following Yassin's pattern: one adapter per bounded context that
+ * implements multiple read model interfaces. Avoids creating a separate
+ * adapter class per query slice.
+ *
+ * <p>Implements:
+ * <ul>
+ *   <li>{@link IGetUsersByRoleReadModel} — paginated users by role</li>
+ *   <li>{@link IFilterUsersReadModel}    — dynamic filtering via QueryDSL</li>
+ * </ul>
+ */
+@Repository
+@Transactional(readOnly = true)
+public class UserReadJpaRepositoryAdapter
+        implements IGetUsersByRoleReadModel, IFilterUsersReadModel {
+
+    private final IUserJpaRepository jpaRepository;
+
+    public UserReadJpaRepositoryAdapter(IUserJpaRepository jpaRepository) {
+        this.jpaRepository = jpaRepository;
+    }
+
+    // ── IGetUsersByRoleReadModel ───────────────────────────────────────────────
+
+    @Override
+    public Page<IUserSummaryProjection> findByRole(UserRole role,
+                                                   UserStatus status,
+                                                   PageQuery pageQuery) {
+        Pageable pageable = toPageable(pageQuery);
+        return status != null
+                ? jpaRepository.findSummariesByRoleAndStatus(role, status, pageable)
+                : jpaRepository.findSummariesByRole(role, pageable);
+    }
+
+    // ── IFilterUsersReadModel ─────────────────────────────────────────────────
+
+    @Override
+    public Page<IUserSummaryProjection> filter(UserFilter filter, PageQuery pageQuery) {
+        Pageable pageable = toPageable(pageQuery);
+
+        Predicate predicate = UserPredicateBuilder.builder()
+                .firstName(filter.firstName())
+                .lastName(filter.lastName())
+                .email(filter.email())
+                .status(filter.status())
+                .role(filter.role())
+                .build();
+
+        if (predicate == null) {
+            // No filters — return all users as summary projections
+            List<UUID> ids = jpaRepository.findAll(pageable)
+                    .map(e -> e.getId())
+                    .toList();
+            return jpaRepository.findSummariesByIds(ids, pageable);
+        }
+
+        // Two-phase query: first get matching IDs via QueryDSL predicate,
+        // then fetch projections for those IDs — avoids N+1 on roles collection.
+        List<UUID> matchingIds = jpaRepository.findAll(predicate, pageable)
+                .map(e -> e.getId())
+                .toList();
+
+        return jpaRepository.findSummariesByIds(matchingIds, pageable);
+    }
+
+    // ── Shared helper ─────────────────────────────────────────────────────────
+
+    private Pageable toPageable(PageQuery pageQuery) {
+        if (pageQuery.sort() == null)
+            return PageRequest.of(pageQuery.page(), pageQuery.size());
+
+        Sort sort = pageQuery.sort().isAscending()
+                ? Sort.by(pageQuery.sort().field()).ascending()
+                : Sort.by(pageQuery.sort().field()).descending();
+
+        return PageRequest.of(pageQuery.page(), pageQuery.size(), sort);
+    }
+}
+```
+
 ### FILE: src/main/java/org/dxc/userservice/shared/adapter/out/persistence/jpa/repositories/IUserJpaRepository.java
 ```java
 package org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories;
@@ -1060,21 +1004,14 @@ import java.util.UUID;
 
 /**
  * Spring Data JPA repository for the {@code users} table.
- *
- * <p>Never used directly by application handlers. All access goes through:
- * <ul>
- *   <li>{@code UserWriteJpaRepositoryAdapter} — commands (save, findById for mutation)</li>
- *   <li>Feature-specific read adapters — queries (per-slice read model implementations)</li>
- * </ul>
- *
- * <p>{@link QuerydslPredicateExecutor} enables dynamic predicate-based filtering
- * via {@code UserPredicateBuilder} for the filter_users feature.
+ * Never used directly by application handlers —
+ * all access goes through write and read adapters.
  */
 public interface IUserJpaRepository
         extends JpaRepository<UserJpaEntity, UUID>,
         QuerydslPredicateExecutor<UserJpaEntity> {
 
-    // ── Identity lookups — used by command handlers ───────────────────────────
+    // ── Write-side lookups ────────────────────────────────────────────────────
 
     Optional<UserJpaEntity> findByEmail(String email);
 
@@ -1082,54 +1019,119 @@ public interface IUserJpaRepository
 
     boolean existsByEmail(String email);
 
-    // ── Role-scoped pages — used by GetUsersByRole query slice ────────────────
+    // ── Read-side — role queries with projections ─────────────────────────────
 
     @Query("""
-            SELECT DISTINCT u FROM UserJpaEntity u
-            JOIN u.roles r
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
+            FROM UserJpaEntity u JOIN u.roles r
             WHERE r = :role
-              AND u.status = :status
             """)
-    Page<UserJpaEntity> findByRoleAndStatus(
+    Page<IUserSummaryProjection> findSummariesByRole(
             @Param("role") UserRole role,
+            Pageable pageable);
+
+    @Query("""
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
+            FROM UserJpaEntity u JOIN u.roles r
+            WHERE r = :role AND u.status = :status
+            """)
+    Page<IUserSummaryProjection> findSummariesByRoleAndStatus(
+            @Param("role")   UserRole role,
             @Param("status") UserStatus status,
             Pageable pageable);
 
-    @Query("""
-            SELECT DISTINCT u FROM UserJpaEntity u
-            JOIN u.roles r
-            WHERE r = :role
-            """)
-    Page<UserJpaEntity> findByRole(
-            @Param("role") UserRole role,
-            Pageable pageable);
-
-    // ── Summary projections — used by read adapters in query slices ───────────
-    //
-    // Returns only the columns needed for list views.
-    // Avoids loading the full entity (with its EAGER roles) for paginated lists.
+    // ── Read-side — filter query with projections (used by FilterUsers) ───────
 
     @Query("""
-            SELECT
-                u.id              AS id,
-                u.firstName       AS firstName,
-                u.lastName        AS lastName,
-                u.email           AS email,
-                u.phone           AS phone,
-                u.status          AS status,
-                u.domainCreatedAt AS createdAt
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
             FROM UserJpaEntity u
             WHERE u.id IN :ids
             """)
-    List<IUserSummaryProjection> findSummariesByIds(@Param("ids") List<UUID> ids);
+    Page<IUserSummaryProjection> findSummariesByIds(
+            @Param("ids") List<UUID> ids,
+            Pageable pageable);
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/shared/adapter/out/persistence/jpa/transactions/TransactionalDecoratorProcessor.java
+```java
+package org.dxc.userservice.shared.adapter.out.persistence.jpa.transactions;
+
+import org.aopalliance.intercept.MethodInterceptor;
+import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Wraps every command handler in a transactional AOP proxy.
+ *
+ * <p>Uses Spring's {@link ProxyFactory} which preserves ALL interfaces of the
+ * original bean — allowing injection by specific sub-interfaces like
+ * {@code ICreateUserHandler} in addition to the generic {@code IReturnCommandHandler}.
+ */
+@Component
+public class TransactionalDecoratorProcessor implements BeanPostProcessor {
+
+    private final TransactionTemplate transactionTemplate;
+
+    public TransactionalDecoratorProcessor(TransactionTemplate transactionTemplate) {
+        this.transactionTemplate = transactionTemplate;
+    }
+
+    @Override
+    public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
+        if (!(bean instanceof IReturnCommandHandler<?, ?>) && !(bean instanceof IVoidCommandHandler<?>))
+            return bean;
+
+        ProxyFactory factory = new ProxyFactory(bean);
+        factory.addAdvice((MethodInterceptor) invocation -> {
+            if (!"handle".equals(invocation.getMethod().getName()))
+                return invocation.proceed();
+
+            return transactionTemplate.execute(status -> {
+                try {
+                    return invocation.proceed();
+                } catch (RuntimeException | Error e) {
+                    throw e;
+                } catch (Throwable e) {
+                    throw new RuntimeException("Unexpected error in transactional proxy", e);
+                }
+            });
+        });
+
+        return factory.getProxy();
+    }
 }
 ```
 
 ### FILE: src/main/java/org/dxc/userservice/shared/adapter/out/persistence/jpa/writes/UserWriteJpaRepositoryAdapter.java
+
 ```java
 package org.dxc.userservice.shared.adapter.out.persistence.jpa.writes;
 
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.mapper.IUserMapper;
+import org.dxc.userservice.shared.adapter.out.persistence.jpa.mapper.UserMapperr;
 import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
@@ -1160,10 +1162,10 @@ import java.util.UUID;
 public class UserWriteJpaRepositoryAdapter implements IUserRepository {
 
     private final IUserJpaRepository jpaRepository;
-    private final IUserMapper userMapper;
+    private final UserMapper userMapper;
 
     public UserWriteJpaRepositoryAdapter(IUserJpaRepository jpaRepository,
-                                         IUserMapper userMapper) {
+                                         UserMapper userMapper) {
         this.jpaRepository = jpaRepository;
         this.userMapper = userMapper;
     }
@@ -2105,71 +2107,39 @@ import org.dxc.userservice.user.domain.valueobjects.LastName;
  *
  * <p>The application layer depends on this interface, never on the
  * concrete implementation. Swapping the identity provider means
- * providing a new implementation of this interface — zero changes
- * to handlers, domain, or any other layer.
- *
- * <p>Implemented by {@code KeycloakIdentityProviderAdapter} today.
- * Could be replaced by {@code Auth0IdentityProviderAdapter} or any
- * other implementation without touching this contract.
+ * providing a new implementation — zero changes to handlers or domain.
  */
 public interface IIdentityProviderPort {
 
-    /**
-     * Creates a new user account in the identity provider.
-     * Returns the subject UUID assigned by the IdP.
-     *
-     * @param firstName         user's first name
-     * @param lastName          user's last name
-     * @param email             user's email (used as username)
-     * @param temporaryPassword temporary password — user must change on first login
-     * @return the ExternalAuthId assigned by the identity provider
-     */
     ExternalAuthId createUser(FirstName firstName, LastName lastName,
                               Email email, String temporaryPassword);
 
-    /**
-     * Enables a previously disabled user account in the identity provider.
-     * The user can authenticate again after this call.
-     *
-     * @param externalAuthId the IdP subject UUID
-     */
     void enableUser(ExternalAuthId externalAuthId);
 
-    /**
-     * Disables a user account in the identity provider.
-     * The user cannot authenticate until re-enabled.
-     *
-     * @param externalAuthId the IdP subject UUID
-     */
     void disableUser(ExternalAuthId externalAuthId);
 
-    /**
-     * Assigns a realm role to the user in the identity provider.
-     * The role will appear in JWT tokens issued after this call.
-     *
-     * @param externalAuthId the IdP subject UUID
-     * @param role           the role to assign
-     */
     void assignRole(ExternalAuthId externalAuthId, UserRole role);
 
-    /**
-     * Revokes a realm role from the user in the identity provider.
-     * The role will be absent from JWT tokens issued after this call.
-     *
-     * @param externalAuthId the IdP subject UUID
-     * @param role           the role to revoke
-     */
     void revokeRole(ExternalAuthId externalAuthId, UserRole role);
 
+    void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName);
+
     /**
-     * Updates the user's display name in the identity provider.
-     * Called by UpdateUserHandler after profile changes are persisted.
+     * Resets the user's password to a new temporary one.
+     * The identity provider forces the user to change it on next login.
+     *
+     * @param externalAuthId    the IdP subject UUID
+     * @param temporaryPassword the new temporary password
+     */
+    void resetPassword(ExternalAuthId externalAuthId, String temporaryPassword);
+
+    /**
+     * Permanently deletes the user account from the identity provider.
+     * Called by DeleteUserHandler after soft-deleting in the DB.
      *
      * @param externalAuthId the IdP subject UUID
-     * @param firstName      updated first name
-     * @param lastName       updated last name
      */
-    void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName);
+    void deleteUser(ExternalAuthId externalAuthId);
 }
 ```
 
@@ -2256,23 +2226,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * Keycloak implementation of {@link IIdentityProviderPort}.
  *
- * <p>This is the ONLY class in the entire codebase that knows about Keycloak.
- * If the identity provider changes (Auth0, Okta, custom), only this class
- * and {@link KeycloakAdminConfig} need to be replaced.
- *
- * <p>Package-private visibility on the config is intentional — nothing outside
- * this package should instantiate or reference Keycloak types directly.
- *
- * <h3>Error handling</h3>
- * <p>Keycloak Admin API errors (HTTP 409 Conflict, 404 Not Found) are mapped
- * to application-layer exceptions ({@link DuplicateResourceException},
- * {@link ResourceNotFoundException}) so the handler layer never sees
- * Keycloak-specific types.
+ * <p>This is the ONLY class in the codebase that knows about Keycloak.
+ * Replacing the IdP means replacing only this class and {@link KeycloakAdminConfig}.
  */
 @Component
 public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
@@ -2287,8 +2246,6 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         this.config = config;
     }
 
-    // ── Create user ───────────────────────────────────────────────────────────
-
     @Override
     public ExternalAuthId createUser(FirstName firstName, LastName lastName,
                                      Email email, String temporaryPassword) {
@@ -2299,36 +2256,22 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         user.setLastName(lastName.value());
         user.setEnabled(true);
         user.setEmailVerified(false);
-
-        CredentialRepresentation credential = new CredentialRepresentation();
-        credential.setType(CredentialRepresentation.PASSWORD);
-        credential.setValue(temporaryPassword);
-        credential.setTemporary(true); // forces password change on first login
-        user.setCredentials(List.of(credential));
+        user.setCredentials(List.of(buildCredential(temporaryPassword)));
 
         try (Response response = realm().users().create(user)) {
-            if (response.getStatus() == 409) {
+            if (response.getStatus() == 409)
                 throw new DuplicateResourceException(
                         "User with email [" + email.value() + "] already exists in the identity provider.");
-            }
-            if (response.getStatus() != 201) {
+            if (response.getStatus() != 201)
                 throw new IllegalStateException(
-                        "Identity provider returned unexpected status ["
-                                + response.getStatus() + "] when creating user [" + email.value() + "].");
-            }
+                        "Identity provider returned status [" + response.getStatus() + "].");
 
-            // Extract the Keycloak subject UUID from the Location header
             String location = response.getHeaderString("Location");
             String keycloakId = location.substring(location.lastIndexOf('/') + 1);
-
-            log.info("User [{}] created in identity provider with subject [{}]",
-                    email.value(), keycloakId);
-
+            log.info("User [{}] created in identity provider with subject [{}]", email.value(), keycloakId);
             return ExternalAuthId.of(keycloakId);
         }
     }
-
-    // ── Enable / Disable ─────────────────────────────────────────────────────
 
     @Override
     public void enableUser(ExternalAuthId externalAuthId) {
@@ -2342,48 +2285,38 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         log.info("User [{}] disabled in identity provider", externalAuthId.value());
     }
 
-    private void updateEnabled(ExternalAuthId externalAuthId, boolean enabled) {
-        UserRepresentation user = new UserRepresentation();
-        user.setEnabled(enabled);
-        realm().users().get(externalAuthId.value()).update(user);
-    }
-
-    // ── Role management ───────────────────────────────────────────────────────
-
     @Override
     public void assignRole(ExternalAuthId externalAuthId, UserRole role) {
-        RoleRepresentation roleRep = findRole(role);
-        realm().users()
-                .get(externalAuthId.value())
-                .roles()
-                .realmLevel()
-                .add(List.of(roleRep));
-        log.info("Role [{}] assigned to user [{}] in identity provider",
-                role.name(), externalAuthId.value());
+        realm().users().get(externalAuthId.value()).roles().realmLevel().add(List.of(findRole(role)));
+        log.info("Role [{}] assigned to user [{}]", role.name(), externalAuthId.value());
     }
 
     @Override
     public void revokeRole(ExternalAuthId externalAuthId, UserRole role) {
-        RoleRepresentation roleRep = findRole(role);
-        realm().users()
-                .get(externalAuthId.value())
-                .roles()
-                .realmLevel()
-                .remove(List.of(roleRep));
-        log.info("Role [{}] revoked from user [{}] in identity provider",
-                role.name(), externalAuthId.value());
+        realm().users().get(externalAuthId.value()).roles().realmLevel().remove(List.of(findRole(role)));
+        log.info("Role [{}] revoked from user [{}]", role.name(), externalAuthId.value());
     }
 
-    // ── Update profile ────────────────────────────────────────────────────────
-
     @Override
-    public void updateProfile(ExternalAuthId externalAuthId,
-                              FirstName firstName, LastName lastName) {
+    public void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName) {
         UserRepresentation user = new UserRepresentation();
         user.setFirstName(firstName.value());
         user.setLastName(lastName.value());
         realm().users().get(externalAuthId.value()).update(user);
-        log.info("Profile updated for user [{}] in identity provider", externalAuthId.value());
+        log.info("Profile updated for user [{}]", externalAuthId.value());
+    }
+
+    @Override
+    public void resetPassword(ExternalAuthId externalAuthId, String temporaryPassword) {
+        realm().users().get(externalAuthId.value())
+                .resetPassword(buildCredential(temporaryPassword));
+        log.info("Password reset for user [{}]", externalAuthId.value());
+    }
+
+    @Override
+    public void deleteUser(ExternalAuthId externalAuthId) {
+        realm().users().get(externalAuthId.value()).remove();
+        log.info("User [{}] deleted from identity provider", externalAuthId.value());
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -2392,13 +2325,25 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         return keycloak.realm(config.getRealm());
     }
 
+    private void updateEnabled(ExternalAuthId externalAuthId, boolean enabled) {
+        UserRepresentation user = new UserRepresentation();
+        user.setEnabled(enabled);
+        realm().users().get(externalAuthId.value()).update(user);
+    }
+
     private RoleRepresentation findRole(UserRole role) {
         RoleRepresentation roleRep = realm().roles().get(role.name()).toRepresentation();
-        if (roleRep == null) {
-            throw new ResourceNotFoundException(
-                    "Role [" + role.name() + "] not found in identity provider realm.");
-        }
+        if (roleRep == null)
+            throw new ResourceNotFoundException("Role [" + role.name() + "] not found in identity provider.");
         return roleRep;
+    }
+
+    private CredentialRepresentation buildCredential(String temporaryPassword) {
+        CredentialRepresentation credential = new CredentialRepresentation();
+        credential.setType(CredentialRepresentation.PASSWORD);
+        credential.setValue(temporaryPassword);
+        credential.setTemporary(true);
+        return credential;
     }
 }
 ```
@@ -2503,6 +2448,24 @@ public record UserDeactivatedIntegrationEvent(
 ) {}
 ```
 
+### FILE: src/main/java/org/dxc/userservice/user/adapter/out/messaging/integration/events/UserDeletedIntegrationEvent.java
+```java
+package org.dxc.userservice.user.adapter.out.messaging.integration.events;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Integration Event published to Kafka when a User is soft-deleted.
+ * Consumed by: Audit Service.
+ */
+public record UserDeletedIntegrationEvent(
+        UUID    userId,
+        String  externalAuthId,
+        Instant occurredOn
+) {}
+```
+
 ### FILE: src/main/java/org/dxc/userservice/user/adapter/out/messaging/integration/events/UserUpdatedIntegrationEvent.java
 ```java
 package org.dxc.userservice.user.adapter.out.messaging.integration.events;
@@ -2533,6 +2496,8 @@ import org.dxc.userservice.user.adapter.out.messaging.integration.events.*;
 import org.dxc.userservice.user.domain.events.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Named;
+
+import java.util.UUID;
 
 /**
  * MapStruct mapper — converts domain events to integration events.
@@ -2581,6 +2546,14 @@ public interface DomainEventToIntegrationEventMapper {
     default UserDeactivatedIntegrationEvent toIntegration(UserDeactivatedEvent event) {
         return new UserDeactivatedIntegrationEvent(
                 (java.util.UUID) event.getAggregateRootId(),
+                event.getExternalAuthId() != null ? event.getExternalAuthId().value() : null,
+                event.getOccurredOn()
+        );
+    }
+
+    default UserDeletedIntegrationEvent toIntegration(UserDeletedEvent event) {
+        return new UserDeletedIntegrationEvent(
+                (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId() != null ? event.getExternalAuthId().value() : null,
                 event.getOccurredOn()
         );
@@ -2658,6 +2631,9 @@ public class KafkaOutboxPublisher {
     @Value("${kafka.topics.user-deactivated}")
     private String userDeactivatedTopic;
 
+    @Value("${kafka.topics.user-deleted}")
+    private String userDeletedTopic;
+
     @Value("${kafka.topics.role-assigned}")
     private String roleAssignedTopic;
 
@@ -2714,6 +2690,7 @@ public class KafkaOutboxPublisher {
             case "UserUpdatedIntegrationEvent" -> userUpdatedTopic;
             case "UserActivatedIntegrationEvent" -> userActivatedTopic;
             case "UserDeactivatedIntegrationEvent" -> userDeactivatedTopic;
+            case "UserDeletedIntegrationEvent" -> userDeletedTopic;
             case "RoleAssignedIntegrationEvent" -> roleAssignedTopic;
             case "RoleRevokedIntegrationEvent" -> roleRevokedTopic;
             default -> null;
@@ -2820,6 +2797,7 @@ public class OutboxEventPublisher implements IEventPublisher {
             case UserUpdatedEvent e -> mapper.toIntegration(e);
             case UserActivatedEvent e -> mapper.toIntegration(e);
             case UserDeactivatedEvent e -> mapper.toIntegration(e);
+            case UserDeletedEvent e -> mapper.toIntegration(e);
             case RoleAssignedEvent e -> mapper.toIntegration(e);
             case RoleRevokedEvent e -> mapper.toIntegration(e);
             default -> null;
@@ -3101,6 +3079,21 @@ public final class User extends AggregateRoot<UUID> {
         requireStatus("deactivate", UserStatus.ACTIVE);
         this.status = UserStatus.INACTIVE;
         raiseDomainEvents(new UserDeactivatedEvent(this.id, this.externalAuthId, Instant.now()));
+    }
+
+    /**
+     * Soft-deletes the user account.
+     * Status transitions to DELETED — the row is kept for audit trail.
+     * Raises {@link UserDeletedEvent}.
+     *
+     * @throws InvalidEntityStateTransitionException if user is already DELETED
+     */
+    public void delete() {
+        if (this.status == UserStatus.DELETED)
+            throw new InvalidEntityStateTransitionException(
+                    "User [" + this.id + "] is already DELETED.");
+        this.status = UserStatus.DELETED;
+        raiseDomainEvents(new UserDeletedEvent(this.id, this.externalAuthId, Instant.now()));
     }
 
     // =========================================================================
@@ -3535,6 +3528,33 @@ public final class UserDeactivatedEvent extends AbstractDomainEvent {
     private final ExternalAuthId externalAuthId;
 
     public UserDeactivatedEvent(UUID userId, ExternalAuthId externalAuthId, Instant occurredOn) {
+        super(userId, occurredOn);
+        this.externalAuthId = externalAuthId;
+    }
+
+    public ExternalAuthId getExternalAuthId() { return externalAuthId; }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/domain/events/UserDeletedEvent.java
+```java
+package org.dxc.userservice.user.domain.events;
+
+import org.dxc.userservice.shared.domain.events.AbstractDomainEvent;
+import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Fired when a User account is soft-deleted.
+ * Consumed by: Outbox → Kafka → Audit Service.
+ */
+public final class UserDeletedEvent extends AbstractDomainEvent {
+
+    private final ExternalAuthId externalAuthId;
+
+    public UserDeletedEvent(UUID userId, ExternalAuthId externalAuthId, Instant occurredOn) {
         super(userId, occurredOn);
         this.externalAuthId = externalAuthId;
     }
@@ -4101,6 +4121,314 @@ public final class PhoneNumber extends ValueObject {
 }
 ```
 
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/activate_user/adapter/in/web/ActivateUserController.java
+```java
+package org.dxc.userservice.user.features.commands.activate_user.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.user.features.commands.activate_user.application.ActivateUserCommand;
+import org.dxc.userservice.user.features.commands.activate_user.application.port.in.IActivateUserHandler;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/**
+ * REST controller for the ActivateUser use case.
+ * PATCH /api/v1/users/{id}/activate — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class ActivateUserController {
+
+    private final IActivateUserHandler handler;
+
+    public ActivateUserController(IActivateUserHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Activate a user account",
+            description = "Transitions the user status from INACTIVE to ACTIVE " +
+                    "and re-enables the account in the identity provider.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "User activated successfully"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "422", description = "User is already ACTIVE"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @PatchMapping("/{id}/activate")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<Void> activateUser(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        handler.handle(new ActivateUserCommand(id, UUID.fromString(jwt.getSubject())));
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/activate_user/application/port/in/IActivateUserHandler.java
+```java
+package org.dxc.userservice.user.features.commands.activate_user.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.user.features.commands.activate_user.application.ActivateUserCommand;
+
+/**
+ * Input port for the ActivateUser use case.
+ */
+public interface IActivateUserHandler extends IVoidCommandHandler<ActivateUserCommand> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/activate_user/application/ActivateUserCommand.java
+```java
+package org.dxc.userservice.user.features.commands.activate_user.application;
+
+import java.util.UUID;
+
+/**
+ * Command for the ActivateUser use case.
+ *
+ * @param userId      the internal UUID of the user to activate
+ * @param requesterId the UUID of the Admin performing the action (from JWT)
+ */
+public record ActivateUserCommand(UUID userId, UUID requesterId) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/activate_user/application/ActivateUserHandler.java
+```java
+package org.dxc.userservice.user.features.commands.activate_user.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.features.commands.activate_user.application.port.in.IActivateUserHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Handler for the ActivateUser use case.
+ *
+ * <h3>Orchestration sequence</h3>
+ * <ol>
+ *   <li>Load the User aggregate — fail if not found</li>
+ *   <li>Activate via domain method — raises UserActivatedEvent,
+ *       throws if already ACTIVE</li>
+ *   <li>Persist the updated aggregate</li>
+ *   <li>Enable the account in the identity provider</li>
+ *   <li>Publish domain events to the Outbox</li>
+ * </ol>
+ */
+public class ActivateUserHandler implements IActivateUserHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ActivateUserHandler.class);
+
+    private final IUserRepository userRepository;
+    private final IIdentityProviderPort identityProviderPort;
+    private final IEventPublisher eventPublisher;
+
+    public ActivateUserHandler(IUserRepository userRepository,
+                               IIdentityProviderPort identityProviderPort,
+                               IEventPublisher eventPublisher) {
+        this.userRepository = userRepository;
+        this.identityProviderPort = identityProviderPort;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Override
+    public void handle(ActivateUserCommand command) {
+        log.info("Activating user [{}]", command.userId());
+
+        User user = userRepository.findById(command.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
+
+        user.activate();
+        userRepository.save(user);
+
+        identityProviderPort.enableUser(user.getExternalAuthId());
+        eventPublisher.publishAll(user.pullDomainEvents());
+
+        log.info("User [{}] activated successfully", command.userId());
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/assign_role/adapter/in/web/AssignRoleController.java
+```java
+package org.dxc.userservice.user.features.commands.assign_role.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.validation.Valid;
+import org.dxc.userservice.user.features.commands.assign_role.application.AssignRoleCommand;
+import org.dxc.userservice.user.features.commands.assign_role.application.port.in.IAssignRoleHandler;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/**
+ * REST controller for the AssignRole use case.
+ * POST /api/v1/users/{id}/roles — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class AssignRoleController {
+
+    private final IAssignRoleHandler handler;
+
+    public AssignRoleController(IAssignRoleHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Assign a role to a user",
+            description = "Assigns a realm role to the user in the system and the identity provider. " +
+                    "The role will appear in JWT tokens issued after this call.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Role assigned successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid role value"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "422", description = "User already holds this role or is INACTIVE"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @PostMapping("/{id}/roles")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<Void> assignRole(
+            @PathVariable UUID id,
+            @Valid @RequestBody AssignRoleRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        handler.handle(new AssignRoleCommand(id, request.role(), UUID.fromString(jwt.getSubject())));
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/assign_role/adapter/in/web/AssignRoleRequest.java
+```java
+package org.dxc.userservice.user.features.commands.assign_role.adapter.in.web;
+
+import jakarta.validation.constraints.NotNull;
+import org.dxc.userservice.user.domain.enums.UserRole;
+
+/**
+ * HTTP request body for POST /api/v1/users/{id}/roles.
+ */
+public record AssignRoleRequest(
+        @NotNull(message = "Role is required.")
+        UserRole role
+) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/assign_role/application/port/in/IAssignRoleHandler.java
+```java
+package org.dxc.userservice.user.features.commands.assign_role.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.user.features.commands.assign_role.application.AssignRoleCommand;
+
+/**
+ * Input port for the AssignRole use case.
+ */
+public interface IAssignRoleHandler extends IVoidCommandHandler<AssignRoleCommand> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/assign_role/application/AssignRoleCommand.java
+```java
+package org.dxc.userservice.user.features.commands.assign_role.application;
+
+import org.dxc.userservice.user.domain.enums.UserRole;
+
+import java.util.UUID;
+
+/**
+ * Command for the AssignRole use case.
+ *
+ * @param userId      the internal UUID of the target user
+ * @param role        the role to assign
+ * @param requesterId the UUID of the Admin performing the action (from JWT)
+ */
+public record AssignRoleCommand(UUID userId, UserRole role, UUID requesterId) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/assign_role/application/AssignRoleHandler.java
+```java
+package org.dxc.userservice.user.features.commands.assign_role.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.features.commands.assign_role.application.port.in.IAssignRoleHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Handler for the AssignRole use case.
+ *
+ * <h3>Orchestration sequence</h3>
+ * <ol>
+ *   <li>Load the User aggregate — fail if not found</li>
+ *   <li>Assign role via domain method — raises RoleAssignedEvent,
+ *       throws if user already holds the role or is INACTIVE</li>
+ *   <li>Persist the updated aggregate</li>
+ *   <li>Sync role assignment to the identity provider</li>
+ *   <li>Publish domain events to the Outbox</li>
+ * </ol>
+ */
+public class AssignRoleHandler implements IAssignRoleHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(AssignRoleHandler.class);
+
+    private final IUserRepository userRepository;
+    private final IIdentityProviderPort identityProviderPort;
+    private final IEventPublisher eventPublisher;
+
+    public AssignRoleHandler(IUserRepository userRepository,
+                             IIdentityProviderPort identityProviderPort,
+                             IEventPublisher eventPublisher) {
+        this.userRepository = userRepository;
+        this.identityProviderPort = identityProviderPort;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Override
+    public void handle(AssignRoleCommand command) {
+        log.info("Assigning role [{}] to user [{}]", command.role(), command.userId());
+
+        User user = userRepository.findById(command.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
+
+        user.assignRole(command.role());
+        userRepository.save(user);
+
+        identityProviderPort.assignRole(user.getExternalAuthId(), command.role());
+        eventPublisher.publishAll(user.pullDomainEvents());
+
+        log.info("Role [{}] assigned to user [{}] successfully", command.role(), command.userId());
+    }
+}
+```
+
 ### FILE: src/main/java/org/dxc/userservice/user/features/commands/create_user/adapter/in/web/CreateUserController.java
 ```java
 package org.dxc.userservice.user.features.commands.create_user.adapter.in.web;
@@ -4406,6 +4734,1518 @@ public class CreateUserHandler implements ICreateUserHandler {
 }
 ```
 
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/deactivate_user/adapter/in/web/DeactivateUserController.java
+```java
+package org.dxc.userservice.user.features.commands.deactivate_user.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.user.features.commands.deactivate_user.application.DeactivateUserCommand;
+import org.dxc.userservice.user.features.commands.deactivate_user.application.port.in.IDeactivateUserHandler;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/**
+ * REST controller for the DeactivateUser use case.
+ * PATCH /api/v1/users/{id}/deactivate — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class DeactivateUserController {
+
+    private final IDeactivateUserHandler handler;
+
+    public DeactivateUserController(IDeactivateUserHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Deactivate a user account",
+            description = "Transitions the user status from ACTIVE to INACTIVE " +
+                    "and disables the account in the identity provider. " +
+                    "The user cannot authenticate until reactivated.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "User deactivated successfully"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "422", description = "User is already INACTIVE"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @PatchMapping("/{id}/deactivate")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<Void> deactivateUser(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        handler.handle(new DeactivateUserCommand(id, UUID.fromString(jwt.getSubject())));
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/deactivate_user/application/port/in/IDeactivateUserHandler.java
+```java
+package org.dxc.userservice.user.features.commands.deactivate_user.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.user.features.commands.deactivate_user.application.DeactivateUserCommand;
+
+/**
+ * Input port for the DeactivateUser use case.
+ */
+public interface IDeactivateUserHandler extends IVoidCommandHandler<DeactivateUserCommand> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/deactivate_user/application/DeactivateUserCommand.java
+```java
+package org.dxc.userservice.user.features.commands.deactivate_user.application;
+
+import java.util.UUID;
+
+/**
+ * Command for the DeactivateUser use case.
+ *
+ * @param userId      the internal UUID of the user to deactivate
+ * @param requesterId the UUID of the Admin performing the action (from JWT)
+ */
+public record DeactivateUserCommand(UUID userId, UUID requesterId) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/deactivate_user/application/DeactivateUserHandler.java
+```java
+package org.dxc.userservice.user.features.commands.deactivate_user.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.features.commands.deactivate_user.application.port.in.IDeactivateUserHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Handler for the DeactivateUser use case.
+ *
+ * <h3>Orchestration sequence</h3>
+ * <ol>
+ *   <li>Load the User aggregate — fail if not found</li>
+ *   <li>Deactivate via domain method — raises UserDeactivatedEvent,
+ *       throws if already INACTIVE</li>
+ *   <li>Persist the updated aggregate</li>
+ *   <li>Disable the account in the identity provider</li>
+ *   <li>Publish domain events to the Outbox</li>
+ * </ol>
+ */
+public class DeactivateUserHandler implements IDeactivateUserHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(DeactivateUserHandler.class);
+
+    private final IUserRepository userRepository;
+    private final IIdentityProviderPort identityProviderPort;
+    private final IEventPublisher eventPublisher;
+
+    public DeactivateUserHandler(IUserRepository userRepository,
+                                 IIdentityProviderPort identityProviderPort,
+                                 IEventPublisher eventPublisher) {
+        this.userRepository = userRepository;
+        this.identityProviderPort = identityProviderPort;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Override
+    public void handle(DeactivateUserCommand command) {
+        log.info("Deactivating user [{}]", command.userId());
+
+        User user = userRepository.findById(command.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
+
+        user.deactivate();
+        userRepository.save(user);
+
+        identityProviderPort.disableUser(user.getExternalAuthId());
+        eventPublisher.publishAll(user.pullDomainEvents());
+
+        log.info("User [{}] deactivated successfully", command.userId());
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/delete_user/adapter/in/web/DeleteUserController.java
+```java
+package org.dxc.userservice.user.features.commands.delete_user.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.user.features.commands.delete_user.application.DeleteUserCommand;
+import org.dxc.userservice.user.features.commands.delete_user.application.port.in.IDeleteUserHandler;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/**
+ * REST controller for the DeleteUser use case.
+ * DELETE /api/v1/users/{id} — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class DeleteUserController {
+
+    private final IDeleteUserHandler handler;
+
+    public DeleteUserController(IDeleteUserHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Delete a user",
+            description = "Soft-deletes the user in the DB (status → DELETED) and permanently " +
+                    "removes the account from the identity provider. The data is retained " +
+                    "for audit trail.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "User deleted successfully"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "422", description = "User is already DELETED"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @DeleteMapping("/{id}")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<Void> deleteUser(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        handler.handle(new DeleteUserCommand(id, UUID.fromString(jwt.getSubject())));
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/delete_user/application/port/in/IDeleteUserHandler.java
+```java
+package org.dxc.userservice.user.features.commands.delete_user.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.user.features.commands.delete_user.application.DeleteUserCommand;
+
+/**
+ * Input port for the DeleteUser use case.
+ */
+public interface IDeleteUserHandler extends IVoidCommandHandler<DeleteUserCommand> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/delete_user/application/DeleteUserCommand.java
+```java
+package org.dxc.userservice.user.features.commands.delete_user.application;
+
+import java.util.UUID;
+
+/**
+ * Command for the DeleteUser use case.
+ *
+ * @param userId      the internal UUID of the user to delete
+ * @param requesterId the UUID of the Admin performing the action (from JWT)
+ */
+public record DeleteUserCommand(UUID userId, UUID requesterId) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/delete_user/application/DeleteUserHandler.java
+```java
+package org.dxc.userservice.user.features.commands.delete_user.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.features.commands.delete_user.application.port.in.IDeleteUserHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Handler for the DeleteUser use case.
+ *
+ * <h3>Orchestration sequence</h3>
+ * <ol>
+ *   <li>Load the User aggregate — fail if not found</li>
+ *   <li>Mark as DELETED via domain method — raises UserDeletedEvent</li>
+ *   <li>Persist the soft-deleted aggregate</li>
+ *   <li>Delete the account from the identity provider</li>
+ *   <li>Publish domain events to the Outbox</li>
+ * </ol>
+ *
+ * <p>Soft delete — the user row is kept in the DB for audit trail.
+ * Status transitions to DELETED, Keycloak account is permanently removed.
+ */
+public class DeleteUserHandler implements IDeleteUserHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(DeleteUserHandler.class);
+
+    private final IUserRepository userRepository;
+    private final IIdentityProviderPort identityProviderPort;
+    private final IEventPublisher eventPublisher;
+
+    public DeleteUserHandler(IUserRepository userRepository,
+                             IIdentityProviderPort identityProviderPort,
+                             IEventPublisher eventPublisher) {
+        this.userRepository = userRepository;
+        this.identityProviderPort = identityProviderPort;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Override
+    public void handle(DeleteUserCommand command) {
+        log.info("Deleting user [{}]", command.userId());
+
+        User user = userRepository.findById(command.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
+
+        user.delete();
+        userRepository.save(user);
+
+        identityProviderPort.deleteUser(user.getExternalAuthId());
+        eventPublisher.publishAll(user.pullDomainEvents());
+
+        log.info("User [{}] deleted successfully", command.userId());
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/reset_password/adapter/in/web/ResetPasswordController.java
+```java
+package org.dxc.userservice.user.features.commands.reset_password.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.user.features.commands.reset_password.application.ResetPasswordCommand;
+import org.dxc.userservice.user.features.commands.reset_password.application.port.in.IResetPasswordHandler;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/**
+ * REST controller for the ResetPassword use case.
+ * POST /api/v1/users/{id}/reset-password — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class ResetPasswordController {
+
+    private final IResetPasswordHandler handler;
+
+    public ResetPasswordController(IResetPasswordHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Reset a user's password",
+            description = "Generates a new temporary password and sets it in the identity provider. " +
+                    "The user must change it on next login. Only works on ACTIVE accounts.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Password reset successfully"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "422", description = "User is INACTIVE — cannot reset password"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @PostMapping("/{id}/reset-password")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<Void> resetPassword(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        handler.handle(new ResetPasswordCommand(id, UUID.fromString(jwt.getSubject())));
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/reset_password/application/port/in/IResetPasswordHandler.java
+```java
+package org.dxc.userservice.user.features.commands.reset_password.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.user.features.commands.reset_password.application.ResetPasswordCommand;
+
+/**
+ * Input port for the ResetPassword use case.
+ */
+public interface IResetPasswordHandler extends IVoidCommandHandler<ResetPasswordCommand> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/reset_password/application/ResetPasswordCommand.java
+```java
+package org.dxc.userservice.user.features.commands.reset_password.application;
+
+import java.util.UUID;
+
+/**
+ * Command for the ResetPassword use case.
+ *
+ * <p>No password field — a new temporary password is generated by the controller.
+ * The identity provider forces the user to change it on next login.
+ *
+ * @param userId      the internal UUID of the target user
+ * @param requesterId the UUID of the Admin performing the action (from JWT)
+ */
+public record ResetPasswordCommand(UUID userId, UUID requesterId) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/reset_password/application/ResetPasswordHandler.java
+```java
+package org.dxc.userservice.user.features.commands.reset_password.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.features.commands.reset_password.application.port.in.IResetPasswordHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Handler for the ResetPassword use case.
+ *
+ * <h3>Orchestration sequence</h3>
+ * <ol>
+ *   <li>Load the User aggregate — fail if not found</li>
+ *   <li>Verify the account is ACTIVE — no reset on inactive accounts</li>
+ *   <li>Generate a new temporary password</li>
+ *   <li>Send the new password to the identity provider</li>
+ * </ol>
+ *
+ * <p>No domain event is raised — password reset is a purely technical
+ * operation with no business significance in the domain model.
+ * No DB change either — the password lives only in the identity provider.
+ */
+public class ResetPasswordHandler implements IResetPasswordHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ResetPasswordHandler.class);
+
+    private final IUserRepository userRepository;
+    private final IIdentityProviderPort identityProviderPort;
+
+    public ResetPasswordHandler(IUserRepository userRepository,
+                                IIdentityProviderPort identityProviderPort) {
+        this.userRepository = userRepository;
+        this.identityProviderPort = identityProviderPort;
+    }
+
+    @Override
+    public void handle(ResetPasswordCommand command) {
+        log.info("Resetting password for user [{}]", command.userId());
+
+        User user = userRepository.findById(command.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
+
+        // Only active users can have their password reset
+        if (!user.isActive()) {
+            throw new org.dxc.userservice.shared.domain.exceptions
+                    .InvalidEntityStateTransitionException(
+                    "Cannot reset password for an INACTIVE user [" + command.userId() + "].");
+        }
+
+        String newTemporaryPassword = java.util.UUID.randomUUID().toString();
+
+        identityProviderPort.resetPassword(user.getExternalAuthId(), newTemporaryPassword);
+
+        log.info("Password reset successfully for user [{}]", command.userId());
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/revoke_role/adapter/in/web/RevokeRoleController.java
+```java
+package org.dxc.userservice.user.features.commands.revoke_role.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.features.commands.revoke_role.application.RevokeRoleCommand;
+import org.dxc.userservice.user.features.commands.revoke_role.application.port.in.IRevokeRoleHandler;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/**
+ * REST controller for the RevokeRole use case.
+ * DELETE /api/v1/users/{id}/roles/{role} — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class RevokeRoleController {
+
+    private final IRevokeRoleHandler handler;
+
+    public RevokeRoleController(IRevokeRoleHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Revoke a role from a user",
+            description = "Revokes a realm role from the user in the system and the identity provider. " +
+                    "The role will be absent from JWT tokens issued after this call.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Role revoked successfully"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "422", description = "User does not hold this role"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @DeleteMapping("/{id}/roles/{role}")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<Void> revokeRole(
+            @PathVariable UUID id,
+            @PathVariable UserRole role,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        handler.handle(new RevokeRoleCommand(id, role, UUID.fromString(jwt.getSubject())));
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/revoke_role/application/port/in/IRevokeRoleHandler.java
+```java
+package org.dxc.userservice.user.features.commands.revoke_role.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.user.features.commands.revoke_role.application.RevokeRoleCommand;
+
+/**
+ * Input port for the RevokeRole use case.
+ */
+public interface IRevokeRoleHandler extends IVoidCommandHandler<RevokeRoleCommand> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/revoke_role/application/RevokeRoleCommand.java
+```java
+package org.dxc.userservice.user.features.commands.revoke_role.application;
+
+import org.dxc.userservice.user.domain.enums.UserRole;
+
+import java.util.UUID;
+
+/**
+ * Command for the RevokeRole use case.
+ *
+ * @param userId      the internal UUID of the target user
+ * @param role        the role to revoke
+ * @param requesterId the UUID of the Admin performing the action (from JWT)
+ */
+public record RevokeRoleCommand(UUID userId, UserRole role, UUID requesterId) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/revoke_role/application/RevokeRoleHandler.java
+```java
+package org.dxc.userservice.user.features.commands.revoke_role.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.features.commands.revoke_role.application.port.in.IRevokeRoleHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Handler for the RevokeRole use case.
+ *
+ * <h3>Orchestration sequence</h3>
+ * <ol>
+ *   <li>Load the User aggregate — fail if not found</li>
+ *   <li>Revoke role via domain method — raises RoleRevokedEvent,
+ *       throws if user does not hold the role</li>
+ *   <li>Persist the updated aggregate</li>
+ *   <li>Sync role revocation to the identity provider</li>
+ *   <li>Publish domain events to the Outbox</li>
+ * </ol>
+ */
+public class RevokeRoleHandler implements IRevokeRoleHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(RevokeRoleHandler.class);
+
+    private final IUserRepository userRepository;
+    private final IIdentityProviderPort identityProviderPort;
+    private final IEventPublisher eventPublisher;
+
+    public RevokeRoleHandler(IUserRepository userRepository,
+                             IIdentityProviderPort identityProviderPort,
+                             IEventPublisher eventPublisher) {
+        this.userRepository = userRepository;
+        this.identityProviderPort = identityProviderPort;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Override
+    public void handle(RevokeRoleCommand command) {
+        log.info("Revoking role [{}] from user [{}]", command.role(), command.userId());
+
+        User user = userRepository.findById(command.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
+
+        user.revokeRole(command.role());
+        userRepository.save(user);
+
+        identityProviderPort.revokeRole(user.getExternalAuthId(), command.role());
+        eventPublisher.publishAll(user.pullDomainEvents());
+
+        log.info("Role [{}] revoked from user [{}] successfully", command.role(), command.userId());
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/update_user/adapter/in/web/UpdateUserController.java
+```java
+package org.dxc.userservice.user.features.commands.update_user.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.validation.Valid;
+import org.dxc.userservice.user.domain.valueobjects.Birthday;
+import org.dxc.userservice.user.domain.valueobjects.FirstName;
+import org.dxc.userservice.user.domain.valueobjects.LastName;
+import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.features.commands.update_user.application.UpdateUserCommand;
+import org.dxc.userservice.user.features.commands.update_user.application.port.in.IUpdateUserHandler;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/**
+ * REST controller for the UpdateUser use case.
+ *
+ * <p>PATCH semantics — only provided fields are updated.
+ * Null fields in the request body are ignored by the handler.
+ * Restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class UpdateUserController {
+
+    private final IUpdateUserHandler handler;
+
+    public UpdateUserController(IUpdateUserHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Update a user's profile",
+            description = "Updates mutable profile fields. All fields are optional — " +
+                    "only provided fields are updated. Email is immutable.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "User updated successfully"),
+            @ApiResponse(responseCode = "400", description = "Validation failed"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @PutMapping("/{id}")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<Void> updateUser(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateUserRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        UpdateUserCommand command = new UpdateUserCommand(
+                id,
+                UUID.fromString(jwt.getSubject()),
+                request.firstName() != null ? FirstName.of(request.firstName()) : null,
+                request.lastName() != null ? LastName.of(request.lastName()) : null,
+                request.phone() != null ? PhoneNumber.of(request.phone()) : null,
+                request.birthday() != null ? Birthday.of(request.birthday()) : null
+        );
+
+        handler.handle(command);
+
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/update_user/adapter/in/web/UpdateUserRequest.java
+```java
+package org.dxc.userservice.user.features.commands.update_user.adapter.in.web;
+
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Size;
+import org.dxc.userservice.user.domain.constraint.DomainConstraints;
+
+import java.time.LocalDate;
+
+/**
+ * HTTP request body for PUT /api/v1/users/{id}.
+ *
+ * <p>All fields are optional — null means "no change".
+ * At least one field should be non-null (validated at controller level).
+ * Email is intentionally excluded — immutable in v1.
+ */
+public record UpdateUserRequest(
+
+        @Size(max = DomainConstraints.FIRST_NAME_MAX_LENGTH,
+                message = "First name must not exceed "
+                        + DomainConstraints.FIRST_NAME_MAX_LENGTH + " characters.")
+        String firstName,
+
+        @Size(max = DomainConstraints.LAST_NAME_MAX_LENGTH,
+                message = "Last name must not exceed "
+                        + DomainConstraints.LAST_NAME_MAX_LENGTH + " characters.")
+        String lastName,
+
+        @Size(max = DomainConstraints.PHONE_MAX_LENGTH,
+                message = "Phone number must not exceed "
+                        + DomainConstraints.PHONE_MAX_LENGTH + " characters.")
+        String phone,
+
+        @Past(message = "Birthday must be in the past.")
+        LocalDate birthday
+) {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/update_user/application/port/in/IUpdateUserHandler.java
+```java
+package org.dxc.userservice.user.features.commands.update_user.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.user.features.commands.update_user.application.UpdateUserCommand;
+
+/**
+ * Input port for the UpdateUser use case.
+ * Extends {@link IVoidCommandHandler} — no return value needed.
+ */
+public interface IUpdateUserHandler extends IVoidCommandHandler<UpdateUserCommand> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/update_user/application/UpdateUserCommand.java
+```java
+package org.dxc.userservice.user.features.commands.update_user.application;
+
+import org.dxc.userservice.user.domain.valueobjects.Birthday;
+import org.dxc.userservice.user.domain.valueobjects.FirstName;
+import org.dxc.userservice.user.domain.valueobjects.LastName;
+import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+
+import java.util.UUID;
+
+/**
+ * Command carrying validated input for the UpdateUser use case.
+ *
+ * <p>All Value Object fields are nullable — null means "no change".
+ * Only non-null fields are applied by the aggregate's {@code updateProfile()} method.
+ * Email is intentionally excluded — it is immutable in v1.
+ *
+ * <p>{@code requesterId} is extracted from the JWT subject claim
+ * and used for authorization and audit purposes.
+ */
+public record UpdateUserCommand(
+        UUID userId,
+        UUID requesterId,
+        FirstName firstName,
+        LastName lastName,
+        PhoneNumber phone,
+        Birthday birthday
+) {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/commands/update_user/application/UpdateUserHandler.java
+```java
+package org.dxc.userservice.user.features.commands.update_user.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.features.commands.update_user.application.port.in.IUpdateUserHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Handler for the UpdateUser use case.
+ *
+ * <h3>Orchestration sequence</h3>
+ * <ol>
+ *   <li>Load the User aggregate by ID — fail fast if not found</li>
+ *   <li>Apply profile changes via {@code updateProfile()} — raises UserUpdatedEvent</li>
+ *   <li>Persist the updated aggregate</li>
+ *   <li>Sync name changes to the identity provider</li>
+ *   <li>Publish domain events to the Outbox</li>
+ * </ol>
+ *
+ * <p>No {@code @Service}, no {@code @Transactional} — managed by
+ * {@code ApplicationLayerScannerConfig} and {@code TransactionalDecoratorProcessor}.
+ */
+public class UpdateUserHandler implements IUpdateUserHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(UpdateUserHandler.class);
+
+    private final IUserRepository userRepository;
+    private final IIdentityProviderPort identityProviderPort;
+    private final IEventPublisher eventPublisher;
+
+    public UpdateUserHandler(IUserRepository userRepository,
+                             IIdentityProviderPort identityProviderPort,
+                             IEventPublisher eventPublisher) {
+        this.userRepository = userRepository;
+        this.identityProviderPort = identityProviderPort;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Override
+    public void handle(UpdateUserCommand command) {
+        log.info("Updating user [{}]", command.userId());
+
+        User user = userRepository.findById(command.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
+
+        // Apply changes — only non-null fields are updated
+        user.updateProfile(
+                command.firstName(),
+                command.lastName(),
+                command.phone(),
+                command.birthday()
+        );
+
+        userRepository.save(user);
+
+        // Sync name to identity provider if first or last name changed
+        if (command.firstName() != null || command.lastName() != null) {
+            identityProviderPort.updateProfile(
+                    user.getExternalAuthId(),
+                    user.getFirstName(),
+                    user.getLastName()
+            );
+        }
+
+        eventPublisher.publishAll(user.pullDomainEvents());
+
+        log.info("User [{}] updated successfully", command.userId());
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/filter_users/adapter/in/web/FilterUsersController.java
+```java
+package org.dxc.userservice.user.features.queries.filter_users.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.shared.query.pagination.PageResponse;
+import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.shared.query.pagination.SortQuery;
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.domain.enums.UserStatus;
+import org.dxc.userservice.user.features.queries.filter_users.application.FilterUsersQuery;
+import org.dxc.userservice.user.features.queries.filter_users.application.UserFilter;
+import org.dxc.userservice.user.features.queries.filter_users.application.port.in.IFilterUsersHandler;
+import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * REST controller for the FilterUsers use case.
+ * GET /api/v1/users — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class FilterUsersController {
+
+    private final IFilterUsersHandler handler;
+
+    public FilterUsersController(IFilterUsersHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Filter users",
+            description = "Returns a paginated list of users matching the given filters. " +
+                    "All filter parameters are optional.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Page of users returned"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @GetMapping
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<PageResponse<UserSummaryResponse>> filterUsers(
+            @RequestParam(required = false) String firstName,
+            @RequestParam(required = false) String lastName,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) UserStatus status,
+            @RequestParam(required = false) UserRole role,
+            @RequestParam(defaultValue = "0")  int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "DESC") String sortDir) {
+
+        PageResult<UserSummaryResponse> result = handler.handle(new FilterUsersQuery(
+                new UserFilter(firstName, lastName, email, status, role),
+                PageQuery.of(page, size, SortQuery.of(sortBy, sortDir))
+        ));
+
+        return ResponseEntity.ok(PageResponse.from(result));
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/filter_users/application/port/in/IFilterUsersHandler.java
+```java
+package org.dxc.userservice.user.features.queries.filter_users.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
+import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.user.features.queries.filter_users.application.FilterUsersQuery;
+import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+
+/**
+ * Input port for the FilterUsers use case.
+ */
+public interface IFilterUsersHandler
+        extends IQueryHandler<PageResult<UserSummaryResponse>, FilterUsersQuery> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/filter_users/application/port/out/IFilterUsersReadModel.java
+```java
+package org.dxc.userservice.user.features.queries.filter_users.application.port.out;
+
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.user.features.queries.filter_users.application.UserFilter;
+import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
+import org.springframework.data.domain.Page;
+
+/**
+ * Output port — read model for the FilterUsers use case.
+ * Implemented by {@code UserReadJpaRepositoryAdapter}.
+ */
+public interface IFilterUsersReadModel {
+    Page<IUserSummaryProjection> filter(UserFilter filter, PageQuery pageQuery);
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/filter_users/application/FilterUsersHandler.java
+```java
+package org.dxc.userservice.user.features.queries.filter_users.application;
+
+import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.user.features.queries.filter_users.application.port.in.IFilterUsersHandler;
+import org.dxc.userservice.user.features.queries.filter_users.application.port.out.IFilterUsersReadModel;
+import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
+
+/**
+ * Handler for the FilterUsers use case.
+ *
+ * <p>Delegates entirely to the read model — no domain aggregate loaded.
+ * Maps JPA projections to DTOs via the static {@link UserDomainToDto} mapper.
+ */
+public class FilterUsersHandler implements IFilterUsersHandler {
+
+    private final IFilterUsersReadModel readModel;
+
+    public FilterUsersHandler(IFilterUsersReadModel readModel) {
+        this.readModel = readModel;
+    }
+
+    @Override
+    public PageResult<UserSummaryResponse> handle(FilterUsersQuery query) {
+        return PageResult.from(
+                readModel.filter(query.filter(), query.pageQuery()),
+                UserDomainToDto::toSummaryResponse
+        );
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/filter_users/application/FilterUsersQuery.java
+```java
+package org.dxc.userservice.user.features.queries.filter_users.application;
+
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+
+/**
+ * Query carrying filter and pagination parameters for FilterUsers.
+ *
+ * @param filter    the filter criteria (all fields optional)
+ * @param pageQuery pagination and sort parameters
+ */
+public record FilterUsersQuery(
+        UserFilter filter,
+        PageQuery  pageQuery
+) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/filter_users/application/UserFilter.java
+```java
+package org.dxc.userservice.user.features.queries.filter_users.application;
+
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.domain.enums.UserStatus;
+
+/**
+ * Filter parameters for the FilterUsers use case.
+ * All fields are optional — null means "no filter on this field".
+ *
+ * <p>Pure application record — no framework dependency.
+ * Translated to a QueryDSL predicate by {@code UserPredicateBuilder}
+ * in the infrastructure adapter.
+ */
+public record UserFilter(
+        String     firstName,
+        String     lastName,
+        String     email,
+        UserStatus status,
+        UserRole   role
+) {
+    public static UserFilter empty() {
+        return new UserFilter(null, null, null, null, null);
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_users_by_role/adapter/in/web/GetUsersByRoleController.java
+```java
+package org.dxc.userservice.user.features.queries.get_users_by_role.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.shared.query.pagination.PageResponse;
+import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.shared.query.pagination.SortQuery;
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.domain.enums.UserStatus;
+import org.dxc.userservice.user.features.queries.get_users_by_role.application.GetUsersByRoleQuery;
+import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.in.IGetUsersByRoleHandler;
+import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * REST controller for the GetUsersByRole use case.
+ * GET /api/v1/users/by-role/{role} — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class GetUsersByRoleController {
+
+    private final IGetUsersByRoleHandler handler;
+
+    public GetUsersByRoleController(IGetUsersByRoleHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Get users by role",
+            description = "Returns a paginated list of users holding the given role. " +
+                    "Optionally filter by status.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Page of users returned"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @GetMapping("/by-role/{role}")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<PageResponse<UserSummaryResponse>> getUsersByRole(
+            @PathVariable UserRole role,
+            @RequestParam(required = false) UserStatus status,
+            @RequestParam(defaultValue = "0")  int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "DESC") String sortDir) {
+
+        PageResult<UserSummaryResponse> result = handler.handle(new GetUsersByRoleQuery(
+                role,
+                status,
+                PageQuery.of(page, size, SortQuery.of(sortBy, sortDir))
+        ));
+
+        return ResponseEntity.ok(PageResponse.from(result));
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_users_by_role/application/port/in/IGetUsersByRoleHandler.java
+```java
+package org.dxc.userservice.user.features.queries.get_users_by_role.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
+import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.user.features.queries.get_users_by_role.application.GetUsersByRoleQuery;
+import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+
+/**
+ * Input port for the GetUsersByRole use case.
+ */
+public interface IGetUsersByRoleHandler
+        extends IQueryHandler<PageResult<UserSummaryResponse>, GetUsersByRoleQuery> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_users_by_role/application/port/out/IGetUsersByRoleReadModel.java
+```java
+package org.dxc.userservice.user.features.queries.get_users_by_role.application.port.out;
+
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.domain.enums.UserStatus;
+import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
+import org.springframework.data.domain.Page;
+
+/**
+ * Output port — read model for the GetUsersByRole use case.
+ * Returns a Spring Data {@link Page} so the handler can use
+ * {@code PageResult.from(page, mapper)} directly.
+ */
+public interface IGetUsersByRoleReadModel {
+    Page<IUserSummaryProjection> findByRole(UserRole role, UserStatus status, PageQuery pageQuery);
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_users_by_role/application/GetUsersByRoleHandler.java
+```java
+package org.dxc.userservice.user.features.queries.get_users_by_role.application;
+
+import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.in.IGetUsersByRoleHandler;
+import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.out.IGetUsersByRoleReadModel;
+import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
+
+/**
+ * Handler for the GetUsersByRole use case.
+ *
+ * <p>Delegates to a read model — no domain aggregate loaded.
+ * Maps projections to DTOs via {@link UserDomainToDto}.
+ */
+public class GetUsersByRoleHandler implements IGetUsersByRoleHandler {
+
+    private final IGetUsersByRoleReadModel readModel;
+
+    public GetUsersByRoleHandler(IGetUsersByRoleReadModel readModel) {
+        this.readModel = readModel;
+    }
+
+    @Override
+    public PageResult<UserSummaryResponse> handle(GetUsersByRoleQuery query) {
+        return PageResult.from(
+                readModel.findByRole(query.role(), query.status(), query.pageQuery()),
+                UserDomainToDto::toSummaryResponse
+        );
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_users_by_role/application/GetUsersByRoleQuery.java
+```java
+package org.dxc.userservice.user.features.queries.get_users_by_role.application;
+
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.domain.enums.UserStatus;
+
+/**
+ * Query carrying filter and pagination parameters for GetUsersByRole.
+ *
+ * @param role      the role to filter by (required)
+ * @param status    optional status filter — null means all statuses
+ * @param pageQuery pagination and sort parameters
+ */
+public record GetUsersByRoleQuery(
+        UserRole  role,
+        UserStatus status,
+        PageQuery pageQuery
+) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_user_by_email/adapter/in/web/GetUserByEmailController.java
+```java
+package org.dxc.userservice.user.features.queries.get_user_by_email.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.validation.constraints.Email;
+import org.dxc.userservice.user.features.queries.get_user_by_email.application.GetUserByEmailQuery;
+import org.dxc.userservice.user.features.queries.get_user_by_email.application.port.in.IGetUserByEmailHandler;
+import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * REST controller for the GetUserByEmail use case.
+ * GET /api/v1/users/by-email?email=... — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+@Validated
+public class GetUserByEmailController {
+
+    private final IGetUserByEmailHandler handler;
+
+    public GetUserByEmailController(IGetUserByEmailHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Get a user by email",
+            description = "Returns the full user profile for the given email address.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "User found"),
+            @ApiResponse(responseCode = "400", description = "Invalid email format"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @GetMapping("/by-email")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<UserDetailResponse> getUserByEmail(
+            @RequestParam @Email(message = "Invalid email format.") String email) {
+
+        return ResponseEntity.ok(handler.handle(new GetUserByEmailQuery(email)));
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_user_by_email/application/port/in/IGetUserByEmailHandler.java
+```java
+package org.dxc.userservice.user.features.queries.get_user_by_email.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
+import org.dxc.userservice.user.features.queries.get_user_by_email.application.GetUserByEmailQuery;
+import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
+
+/**
+ * Input port for the GetUserByEmail use case.
+ */
+public interface IGetUserByEmailHandler
+        extends IQueryHandler<UserDetailResponse, GetUserByEmailQuery> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_user_by_email/application/GetUserByEmailHandler.java
+```java
+package org.dxc.userservice.user.features.queries.get_user_by_email.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.domain.valueobjects.Email;
+import org.dxc.userservice.user.features.queries.get_user_by_email.application.port.in.IGetUserByEmailHandler;
+import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
+import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
+
+/**
+ * Handler for the GetUserByEmail use case.
+ *
+ * <p>Constructs an {@link Email} Value Object from the raw query string —
+ * this validates and normalizes the email before hitting the DB.
+ * If the email format is invalid, {@code Email.of()} throws
+ * {@code InvalidValueObjectException} which maps to 422.
+ */
+public class GetUserByEmailHandler implements IGetUserByEmailHandler {
+
+    private final IUserRepository userRepository;
+
+    public GetUserByEmailHandler(IUserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
+    @Override
+    public UserDetailResponse handle(GetUserByEmailQuery query) {
+        Email email = Email.of(query.email());
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User", query.email()));
+
+        return UserDomainToDto.toDetailResponse(user);
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_user_by_email/application/GetUserByEmailQuery.java
+```java
+package org.dxc.userservice.user.features.queries.get_user_by_email.application;
+
+/**
+ * Query carrying the email address of the user to retrieve.
+ *
+ * @param email the raw email string from the request parameter
+ */
+public record GetUserByEmailQuery(String email) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_user_by_id/adapter/in/web/GetUserByIdController.java
+```java
+package org.dxc.userservice.user.features.queries.get_user_by_id.adapter.in.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.user.features.queries.get_user_by_id.application.GetUserByIdQuery;
+import org.dxc.userservice.user.features.queries.get_user_by_id.application.port.in.IGetUserByIdHandler;
+import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+/**
+ * REST controller for the GetUserById use case.
+ * GET /api/v1/users/{id} — restricted to ADMIN role.
+ */
+@Tag(name = "Users", description = "User management operations")
+@RestController
+@RequestMapping("/api/v1/users")
+public class GetUserByIdController {
+
+    private final IGetUserByIdHandler handler;
+
+    public GetUserByIdController(IGetUserByIdHandler handler) {
+        this.handler = handler;
+    }
+
+    @Operation(summary = "Get a user by ID",
+            description = "Returns the full user profile including roles.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "User found"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+    })
+    @GetMapping("/{id}")
+    @RolesAllowed("ADMIN")
+    public ResponseEntity<UserDetailResponse> getUserById(@PathVariable UUID id) {
+        return ResponseEntity.ok(handler.handle(new GetUserByIdQuery(id)));
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_user_by_id/application/port/in/IGetUserByIdHandler.java
+```java
+package org.dxc.userservice.user.features.queries.get_user_by_id.application.port.in;
+
+import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
+import org.dxc.userservice.user.features.queries.get_user_by_id.application.GetUserByIdQuery;
+import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
+
+/**
+ * Input port for the GetUserById use case.
+ */
+public interface IGetUserByIdHandler
+        extends IQueryHandler<UserDetailResponse, GetUserByIdQuery> {
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_user_by_id/application/GetUserByIdHandler.java
+```java
+package org.dxc.userservice.user.features.queries.get_user_by_id.application;
+
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.features.queries.get_user_by_id.application.port.in.IGetUserByIdHandler;
+import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
+import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
+
+/**
+ * Handler for the GetUserById use case.
+ *
+ * <p>Loads the full User aggregate via {@link IUserRepository} — same repository
+ * used by command handlers. No separate read model needed for a single-entity
+ * detail query.
+ *
+ * <p>Maps the domain aggregate to {@link UserDetailResponse} via the
+ * static mapper {@link UserDomainToDto} — no MapStruct, no Spring bean.
+ */
+public class GetUserByIdHandler implements IGetUserByIdHandler {
+
+    private final IUserRepository userRepository;
+
+    public GetUserByIdHandler(IUserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
+    @Override
+    public UserDetailResponse handle(GetUserByIdQuery query) {
+        User user = userRepository.findById(query.userId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", query.userId()));
+
+        return UserDomainToDto.toDetailResponse(user);
+    }
+}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/get_user_by_id/application/GetUserByIdQuery.java
+```java
+package org.dxc.userservice.user.features.queries.get_user_by_id.application;
+
+import java.util.UUID;
+
+/**
+ * Query carrying the ID of the user to retrieve.
+ *
+ * @param userId the internal UUID of the target user
+ */
+public record GetUserByIdQuery(UUID userId) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/shared/dto/UserDetailResponse.java
+```java
+package org.dxc.userservice.user.features.queries.shared.dto;
+
+import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.domain.enums.UserStatus;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Full user response DTO. Returned by:
+ *   GET /api/v1/users/{id}
+ *
+ * Contains all user fields including roles.
+ * Used for detailed views (admin panel, user profile page).
+ */
+public record UserDetailResponse(
+        UUID          id,
+        String        externalAuthId,
+        String        firstName,
+        String        lastName,
+        String        email,
+        String        phone,
+        LocalDate     birthday,
+        UserStatus    status,
+        Set<UserRole> roles,
+        Instant       createdAt
+) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/shared/dto/UserSummaryResponse.java
+```java
+package org.dxc.userservice.user.features.queries.shared.dto;
+
+import org.dxc.userservice.user.domain.enums.UserStatus;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Lean user response DTO. Returned by paginated list endpoints:
+ *   GET /api/v1/users (FilterUsers)
+ *   GET /api/v1/users/by-role/{role} (GetUsersByRole)
+ *
+ * No roles collection — avoids loading the full object graph on lists.
+ * Role information is available via GET /api/v1/users/{id} when needed.
+ */
+public record UserSummaryResponse(
+        UUID       id,
+        String     firstName,
+        String     lastName,
+        String     email,
+        String     phone,
+        UserStatus status,
+        Instant    createdAt
+) {}
+```
+
+### FILE: src/main/java/org/dxc/userservice/user/features/queries/shared/mappers/UserDomainToDto.java
+```java
+package org.dxc.userservice.user.features.queries.shared.mappers;
+
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
+import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
+
+/**
+ * Static mapper — converts domain aggregates and JPA projections to query DTOs.
+ *
+ * <p>Intentionally not a Spring bean and not MapStruct — following Yassin's
+ * pattern of a pure static utility class for query-side mappings.
+ * No framework dependency, trivially testable.
+ */
+public class UserDomainToDto {
+
+    private UserDomainToDto() { /* static utility class */ }
+
+    // ── From domain aggregate (detail endpoints) ──────────────────────────────
+
+    public static UserDetailResponse toDetailResponse(User user) {
+        return new UserDetailResponse(
+                user.getId(),
+                user.getExternalAuthId() != null ? user.getExternalAuthId().value() : null,
+                user.getFirstName().value(),
+                user.getLastName().value(),
+                user.getEmail().value(),
+                user.getPhone().value(),
+                user.getBirthday().value(),
+                user.getStatus(),
+                user.getRoles(),
+                user.getCreatedAt()
+        );
+    }
+
+    // ── From JPA projection (list endpoints) ─────────────────────────────────
+
+    public static UserSummaryResponse toSummaryResponse(IUserSummaryProjection projection) {
+        return new UserSummaryResponse(
+                projection.getId(),
+                projection.getFirstName(),
+                projection.getLastName(),
+                projection.getEmail(),
+                projection.getPhone(),
+                projection.getStatus(),
+                projection.getCreatedAt()
+        );
+    }
+}
+```
+
 ### FILE: src/main/java/org/dxc/userservice/user/features/queries/shared/projections/IUserSummaryProjection.java
 ```java
 package org.dxc.userservice.user.features.queries.shared.projections;
@@ -4572,6 +6412,160 @@ DROP CONSTRAINT chk_users_status;
 ALTER TABLE users
     ADD CONSTRAINT chk_users_status
         CHECK (status IN ('ACTIVE', 'INACTIVE', 'DELETED'));
+```
+
+### FILE: src/main/resources/application.yml
+```yaml
+server:
+  port: 8082
+
+spring:
+  application:
+    name: user-service
+
+  cloud:
+    config:
+      enabled: false
+  config:
+    import: "optional:configserver:"
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          batch_size: 25
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 1
+    consumer:
+      group-id: user-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "org.dxc.*"
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka}
+    fetch-registry: true
+    register-with-eureka: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
+
+feign:
+  client:
+    config:
+      default:
+        connect-timeout: 3000
+        read-timeout: 5000
+        logger-level: BASIC
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      org-service:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+  retry:
+    instances:
+      org-service:
+        max-attempts: 3
+        wait-duration: 500ms
+  ratelimiter:
+    instances:
+      org-service:
+        limit-for-period: 100
+        limit-refresh-period: 1s
+        timeout-duration: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus, metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+
+kafka:
+  topics:
+    user-created: user.created
+    user-updated: user.updated
+    user-activated: user.activated
+    user-deactivated: user.deactivated
+    role-assigned: user.role.assigned
+    role-revoked: user.role.revoked
+    user-deleted: user.deleted
+
+outbox:
+  batch-size: 50
+  polling-interval-ms: 5000
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  show-actuator: false
+
+logging:
+  level:
+    root: INFO
+    org.dxc.userservice: INFO
+    org.springframework.security: WARN
+    org.hibernate.SQL: WARN
 ```
 
 ### FILE: src/test/java/org/dxc/userservice/user/domain/entities/UserTest.java
@@ -5779,6 +7773,88 @@ class UserServiceApplicationTests {
 
 ```
 
+### FILE: src/test/resources/application.yml
+```yaml
+spring:
+application:
+name: user-service-test
+
+# Testcontainers replaces the real datasource URL at runtime
+datasource:
+url: jdbc:postgresql://localhost:5432/test
+username: test
+password: test
+driver-class-name: org.postgresql.Driver
+
+jpa:
+hibernate:
+ddl-auto: validate
+show-sql: true
+open-in-view: false
+properties:
+hibernate:
+dialect: org.hibernate.dialect.PostgreSQLDialect
+
+flyway:
+enabled: true
+locations: classpath:db/migration
+
+# Disable Kafka auto-configuration in unit tests
+kafka:
+bootstrap-servers: localhost:9092
+consumer:
+auto-offset-reset: earliest
+
+# Disable Config Server
+cloud:
+config:
+enabled: false
+config:
+import: "optional:configserver:"
+
+# Disable Security for tests ? use @WithMockUser or jwt() in each test
+security:
+oauth2:
+resourceserver:
+jwt:
+issuer-uri: http://localhost:8080/realms/test
+
+# Disable Eureka in tests
+eureka:
+client:
+enabled: false
+register-with-eureka: false
+fetch-registry: false
+
+# Kafka topics ? still needed for KafkaOutboxPublisher bean to start
+kafka:
+topics:
+user-created: user.created
+user-updated: user.updated
+user-activated: user.activated
+user-deactivated: user.deactivated
+role-assigned: user.role.assigned
+role-revoked: user.role.revoked
+user-deleted: user.deleted
+
+outbox:
+batch-size: 50
+polling-interval-ms: 5000
+
+# Disable external IdP calls in tests ? mock IIdentityProviderPort
+KEYCLOAK_BASE_URL: http://localhost:8080
+KEYCLOAK_REALM: test
+KEYCLOAK_ADMIN_CLIENT_ID: test-client
+KEYCLOAK_ADMIN_CLIENT_SECRET: test-secret
+
+logging:
+level:
+root: WARN
+org.dxc.userservice: DEBUG
+org.hibernate.SQL: DEBUG
+org.flywaydb: INFO
+```
+
 ### FILE: .gitignore
 ```
 HELP.md
@@ -5821,7 +7897,9 @@ build/
 Thumbs.db
 
 # Logs
-*.log
+*.logs i n g u l a r i t y _ c o n t e x t . m d 
+ 
+ 
 ```
 
 ### FILE: .gitlab-ci.yml
