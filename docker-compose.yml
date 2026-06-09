@@ -1,0 +1,124 @@
+# ============================================================
+#  Alter-X — user-service local dev infrastructure
+#  Services: PostgreSQL · Zookeeper · Kafka · Keycloak
+# ============================================================
+#  Usage:
+#    docker compose up -d          # start everything
+#    docker compose down -v        # stop + remove volumes
+#
+#  The Spring Boot app itself runs outside Docker (IDE / Maven).
+#  Copy .env.example → .env and adjust secrets before starting.
+# ============================================================
+
+services:
+
+  # ──────────────────────────────────────────────────────────
+  # PostgreSQL  (two databases: userservice + keycloak)
+  # ──────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: alter-x-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ${POSTGRES_DB:-userservice}
+      POSTGRES_USER:     ${POSTGRES_USER:-userservice_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-userservice_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-keycloak-db.sql:/docker-entrypoint-initdb.d/init-keycloak-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-userservice_user} -d ${POSTGRES_DB:-userservice}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────
+  # Zookeeper  (required by Kafka)
+  # ──────────────────────────────────────────────────────────
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: alter-x-zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME:   2000
+    ports:
+      - "2181:2181"
+
+  # ──────────────────────────────────────────────────────────
+  # Kafka
+  #   PLAINTEXT          → localhost:9092  (host machine / Spring Boot app)
+  #   PLAINTEXT_INTERNAL → kafka:29092     (container-to-container)
+  # ──────────────────────────────────────────────────────────
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: alter-x-kafka
+    restart: unless-stopped
+    depends_on:
+      zookeeper:
+        condition: service_started
+    environment:
+      KAFKA_BROKER_ID:                        1
+      KAFKA_ZOOKEEPER_CONNECT:                zookeeper:2181
+      KAFKA_LISTENERS:                        PLAINTEXT://0.0.0.0:9092,PLAINTEXT_INTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS:             PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP:   PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME:       PLAINTEXT_INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE:        "true"
+      KAFKA_LOG_RETENTION_HOURS:              168
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # ──────────────────────────────────────────────────────────
+  # Keycloak  (realm alter-x imported at first boot)
+  # ──────────────────────────────────────────────────────────
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: alter-x-keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm --health-enabled=true
+    environment:
+      # Keycloak admin console credentials
+      KEYCLOAK_ADMIN:          ${KEYCLOAK_ADMIN_USER:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Use the shared PostgreSQL instance (dedicated database)
+      KC_DB:          postgres
+      KC_DB_URL:      jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-userservice_user}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-userservice_pass}
+      # Misc
+      KC_HTTP_PORT:      8080
+      KC_HOSTNAME_STRICT: "false"
+      KC_LOG_LEVEL:       INFO
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # Keycloak 26 — management interface is on port 9000; curl is absent from the
+      # image so we use bash /dev/tcp to send a raw HTTP request and check for "UP".
+      test: ["CMD", "bash", "-c",
+             "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost:9000\\r\\n\\r\\n' >&3 && cat <&3 | grep -q 'UP'"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+# ──────────────────────────────────────────────────────────
+# Named volumes
+# ──────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    driver: local

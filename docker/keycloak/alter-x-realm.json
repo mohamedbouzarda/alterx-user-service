@@ -1,0 +1,116 @@
+{
+  "id": "alter-x",
+  "realm": "alter-x",
+  "displayName": "Alter-X Platform",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Full platform administration — manages users, roles and configuration",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "alter-x"
+      },
+      {
+        "name": "CHANGE_LEAD",
+        "description": "Leads change requests and coordinates delivery",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "alter-x"
+      },
+      {
+        "name": "TEAM_LEAD",
+        "description": "Manages team members and tracks team-level progress",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "alter-x"
+      },
+      {
+        "name": "CHANGE_MANAGER",
+        "description": "Approves and oversees change management processes",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "alter-x"
+      },
+      {
+        "name": "INCIDENT_MANAGER",
+        "description": "Handles and escalates incidents across the platform",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "alter-x"
+      },
+      {
+        "name": "SUPPLIER_MANAGER",
+        "description": "Manages supplier relationships and contracts",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "alter-x"
+      }
+    ]
+  },
+
+  "clients": [
+    {
+      "clientId": "user-service",
+      "name": "User Service",
+      "description": "Alter-X User Service backend — client credentials flow for admin API calls",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "user-service-secret",
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "service-account-user-service",
+      "enabled": true,
+      "email": "service-account-user-service@placeholder.alter-x.local",
+      "serviceAccountClientId": "user-service",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "manage-realm",
+          "view-realm",
+          "query-realms",
+          "view-clients",
+          "query-clients"
+        ]
+      }
+    }
+  ]
+}

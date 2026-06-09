@@ -62,7 +62,21 @@ spring:
     oauth2:
       resourceserver:
         jwt:
+          # Token issuer — must match the realm URL served by Keycloak
+          # Required env var: KEYCLOAK_ISSUER_URI=http://<host>:8080/realms/alter-x
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
+
+# ── Keycloak Admin Client (KeycloakAdminConfig) ──────────────────────────────
+# These four env vars are injected via @Value in KeycloakAdminConfig.
+# They are resolved directly from OS environment variables by Spring Boot
+# (no yml mapping required).  Document them here for discoverability.
+#
+#   KEYCLOAK_BASE_URL            → e.g. http://localhost:8080
+#   KEYCLOAK_REALM               → alter-x
+#   KEYCLOAK_ADMIN_CLIENT_ID     → user-service
+#   KEYCLOAK_ADMIN_CLIENT_SECRET → (client secret from Keycloak console)
+#
+# See docker/.env.example for the full list of required environment variables.
 
 eureka:
   client:
