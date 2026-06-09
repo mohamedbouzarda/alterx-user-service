@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -58,6 +60,44 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.UNPROCESSABLE_ENTITY)
                 .body(ErrorResponse.of(422, ex.getMessage()));
+    }
+
+    // ── Malformed request body (e.g. unknown enum, bad JSON) ─────────────────
+
+    /**
+     * Handles {@link HttpMessageNotReadableException} thrown by Jackson when
+     * the request body cannot be deserialized — for example, an unknown enum
+     * constant or a completely malformed JSON payload.
+     *
+     * <p>Without this handler the catch-all {@link Exception} clause would
+     * return a misleading 500. The real cause is always a client error → 400.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleMessageNotReadable(HttpMessageNotReadableException ex) {
+        log.warn("Unreadable request body: {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(400, "Malformed or unreadable request body."));
+    }
+
+    // ── Type mismatch — invalid enum in @PathVariable / @RequestParam ─────────
+
+    /**
+     * Handles {@link MethodArgumentTypeMismatchException} thrown by Spring MVC
+     * when a {@code @PathVariable} or {@code @RequestParam} cannot be converted
+     * to its target type — for example, an unknown enum constant in the URL path.
+     *
+     * <p>Without this handler the catch-all {@link Exception} clause would
+     * return a misleading 500. The real cause is always a client error → 400.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String message = String.format("Invalid value '%s' for parameter '%s'.",
+                ex.getValue(), ex.getName());
+        log.warn("Type mismatch: {}", message);
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(400, message));
     }
 
     // ── Bean Validation — @RequestBody (@Valid) ───────────────────────────────
