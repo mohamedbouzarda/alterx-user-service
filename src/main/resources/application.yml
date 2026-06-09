@@ -154,6 +154,11 @@ springdoc:
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: alpha
+    # OAuth2 Authorization Code flow — authenticates via Keycloak alter-x realm
+    oauth:
+      client-id: swagger-ui
+      use-pkce-with-authorization-code-grant: true
+    oauth2-redirect-url: http://localhost:8082/swagger-ui/oauth2-redirect.html
   show-actuator: false
 
 logging:

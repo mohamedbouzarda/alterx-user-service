@@ -1,6 +1,7 @@
 # ============================================================
 #  Alter-X — user-service local dev infrastructure
 #  Services: PostgreSQL · Zookeeper · Kafka · Keycloak
+#            + UI tools: Adminer · Kafka UI
 # ============================================================
 #  Usage:
 #    docker compose up -d          # start everything
@@ -8,6 +9,11 @@
 #
 #  The Spring Boot app itself runs outside Docker (IDE / Maven).
 #  Copy .env.example → .env and adjust secrets before starting.
+#
+#  Web UIs (available after docker compose up):
+#    Adminer   (PostgreSQL) → http://localhost:8888
+#    Kafka UI  (Kafka + ZK) → http://localhost:8090
+#    Keycloak  (admin)      → http://localhost:8080
 # ============================================================
 
 services:
@@ -115,6 +121,47 @@ services:
       timeout: 10s
       retries: 10
       start_period: 60s
+
+  # ──────────────────────────────────────────────────────────
+  # Adminer  — lightweight PostgreSQL web UI
+  #   URL      : http://localhost:8888
+  #   System   : PostgreSQL
+  #   Server   : postgres
+  #   Username : userservice_user  (from .env)
+  #   Password : userservice_pass  (from .env)
+  #   Database : userservice  or  keycloak
+  # ──────────────────────────────────────────────────────────
+  adminer:
+    image: adminer:4.8.1
+    container_name: alter-x-adminer
+    restart: unless-stopped
+    ports:
+      - "8888:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER:  postgres
+      ADMINER_DESIGN:          pepa-linha-dark
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ──────────────────────────────────────────────────────────
+  # Kafka UI  — web interface for Kafka topics, messages,
+  #             consumer groups and Zookeeper cluster state
+  #   URL : http://localhost:8090
+  # ──────────────────────────────────────────────────────────
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: alter-x-kafka-ui
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME:            alter-x
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER:       zookeeper:2181
+    depends_on:
+      kafka:
+        condition: service_healthy
 
 # ──────────────────────────────────────────────────────────
 # Named volumes
