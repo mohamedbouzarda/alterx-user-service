@@ -1,78 +1,80 @@
 spring:
-application:
-name: user-service-test
+  application:
+    name: user-service-test
 
-# Testcontainers replaces the real datasource URL at runtime
-datasource:
-url: jdbc:postgresql://localhost:5432/test
-username: test
-password: test
-driver-class-name: org.postgresql.Driver
+  # Disable Spring Cloud Config — must be under spring.cloud and spring.config
+  # to be read before the Config Client bootstrap phase
+  cloud:
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+  config:
+    import: "optional:configserver:"
 
-jpa:
-hibernate:
-ddl-auto: validate
-show-sql: true
-open-in-view: false
-properties:
-hibernate:
-dialect: org.hibernate.dialect.PostgreSQLDialect
+  # Testcontainers replaces this URL at runtime via @DynamicPropertySource
+  datasource:
+    url: jdbc:postgresql://localhost:5432/test
+    username: test
+    password: test
+    driver-class-name: org.postgresql.Driver
 
-flyway:
-enabled: true
-locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
 
-# Disable Kafka auto-configuration in unit tests
-kafka:
-bootstrap-servers: localhost:9092
-consumer:
-auto-offset-reset: earliest
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
 
-# Disable Config Server
-cloud:
-config:
-enabled: false
-config:
-import: "optional:configserver:"
+  # Kafka — fake values, auto-configuration disabled in slice tests
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      auto-offset-reset: earliest
 
-# Disable Security for tests ? use @WithMockUser or jwt() in each test
-security:
-oauth2:
-resourceserver:
-jwt:
-issuer-uri: http://localhost:8080/realms/test
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8080/realms/test
 
-# Disable Eureka in tests
+# Disable Eureka
 eureka:
-client:
-enabled: false
-register-with-eureka: false
-fetch-registry: false
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
 
-# Kafka topics ? still needed for KafkaOutboxPublisher bean to start
+# Kafka topics — needed for KafkaOutboxPublisher bean wiring
 kafka:
-topics:
-user-created: user.created
-user-updated: user.updated
-user-activated: user.activated
-user-deactivated: user.deactivated
-role-assigned: user.role.assigned
-role-revoked: user.role.revoked
-user-deleted: user.deleted
+  topics:
+    user-created: user.created
+    user-updated: user.updated
+    user-activated: user.activated
+    user-deactivated: user.deactivated
+    role-assigned: user.role.assigned
+    role-revoked: user.role.revoked
+    user-deleted: user.deleted
 
 outbox:
-batch-size: 50
-polling-interval-ms: 5000
+  batch-size: 50
+  polling-interval-ms: 5000
 
-# Disable external IdP calls in tests ? mock IIdentityProviderPort
+# Keycloak — fake values, IIdentityProviderPort always mocked in tests
 KEYCLOAK_BASE_URL: http://localhost:8080
 KEYCLOAK_REALM: test
 KEYCLOAK_ADMIN_CLIENT_ID: test-client
 KEYCLOAK_ADMIN_CLIENT_SECRET: test-secret
 
 logging:
-level:
-root: WARN
-org.dxc.userservice: DEBUG
-org.hibernate.SQL: DEBUG
-org.flywaydb: INFO
+  level:
+    root: WARN
+    org.dxc.userservice: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.flywaydb: INFO

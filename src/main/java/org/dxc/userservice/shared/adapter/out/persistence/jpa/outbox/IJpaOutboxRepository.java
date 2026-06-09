@@ -32,7 +32,7 @@ public interface IJpaOutboxRepository extends JpaRepository<OutboxJpaEntity, UUI
      * Marks a single event as published in one UPDATE statement.
      * Called by {@code KafkaOutboxPublisher} after a successful Kafka send.
      */
-    @Modifying
+    @Modifying(clearAutomatically = true)
     @Query("""
             UPDATE OutboxJpaEntity o
             SET o.published = true, o.publishedAt = :publishedAt
