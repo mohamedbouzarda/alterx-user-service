@@ -39,8 +39,7 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
     }
 
     @Override
-    public ExternalAuthId createUser(FirstName firstName, LastName lastName,
-                                     Email email, String temporaryPassword) {
+    public ExternalAuthId createUser(FirstName firstName, LastName lastName, Email email) {
         UserRepresentation user = new UserRepresentation();
         user.setUsername(email.value());
         user.setEmail(email.value());
@@ -48,7 +47,8 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         user.setLastName(lastName.value());
         user.setEnabled(true);
         user.setEmailVerified(false);
-        user.setCredentials(List.of(buildCredential(temporaryPassword)));
+        // No credentials — user sets their own password via the account setup email
+        user.setRequiredActions(List.of("VERIFY_EMAIL", "UPDATE_PASSWORD"));
 
         try (Response response = realm().users().create(user)) {
             if (response.getStatus() == 409)
@@ -63,6 +63,13 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
             log.info("User [{}] created in identity provider with subject [{}]", email.value(), keycloakId);
             return ExternalAuthId.of(keycloakId);
         }
+    }
+
+    @Override
+    public void sendAccountSetupEmail(ExternalAuthId externalAuthId) {
+        realm().users().get(externalAuthId.value())
+                .executeActionsEmail(List.of("VERIFY_EMAIL", "UPDATE_PASSWORD"));
+        log.info("Account setup email sent to user [{}]", externalAuthId.value());
     }
 
     @Override

@@ -18,10 +18,13 @@ import java.util.UUID;
  * <h3>Orchestration sequence</h3>
  * <ol>
  *   <li>Check email uniqueness in the DB — fast fail before calling the IdP</li>
- *   <li>Create the account in the identity provider — returns {@link ExternalAuthId}</li>
+ *   <li>Create the account in the identity provider (no credentials) — required actions
+ *       {@code VERIFY_EMAIL} and {@code UPDATE_PASSWORD} are set automatically</li>
  *   <li>Build the User aggregate via Step Builder, passing the ExternalAuthId directly</li>
  *   <li>Persist the fully-formed aggregate in a single save</li>
  *   <li>Publish domain events to the Outbox</li>
+ *   <li>Send the account setup email (best-effort) — if the email fails, a warning is logged
+ *       but user creation still succeeds</li>
  * </ol>
  *
  * <h3>No Spring annotations</h3>
@@ -59,12 +62,11 @@ public class CreateUserHandler implements ICreateUserHandler {
             throw new DuplicateResourceException("User", command.email().value());
         }
 
-        // 2. Create account in the identity provider first — get the ExternalAuthId
+        // 2. Create account in the identity provider (no password — user sets own via email link)
         ExternalAuthId externalAuthId = identityProviderPort.createUser(
                 command.firstName(),
                 command.lastName(),
-                command.email(),
-                command.temporaryPassword()
+                command.email()
         );
 
         // 3. Build the fully-formed aggregate — ExternalAuthId already known
@@ -82,6 +84,14 @@ public class CreateUserHandler implements ICreateUserHandler {
 
         // 5. Publish domain events to Outbox (same transaction)
         eventPublisher.publishAll(user.pullDomainEvents());
+
+        // 6. Send VERIFY_EMAIL + UPDATE_PASSWORD email link (best-effort)
+        try {
+            identityProviderPort.sendAccountSetupEmail(externalAuthId);
+        } catch (Exception e) {
+            log.warn("Account setup email could not be sent for user [{}]: {}",
+                    user.getId(), e.getMessage());
+        }
 
         log.info("User [{}] created successfully with externalAuthId [{}]",
                 user.getId(), externalAuthId.value());

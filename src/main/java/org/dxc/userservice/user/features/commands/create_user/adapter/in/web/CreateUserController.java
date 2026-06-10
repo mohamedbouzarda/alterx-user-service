@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
-import lombok.extern.slf4j.Slf4j;
 import org.dxc.userservice.user.domain.valueobjects.*;
 import org.dxc.userservice.user.features.commands.create_user.application.CreateUserCommand;
 import org.dxc.userservice.user.features.commands.create_user.application.port.in.ICreateUserHandler;
@@ -16,7 +15,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
-
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
@@ -49,8 +47,9 @@ public class CreateUserController {
     @Operation(
             summary = "Create a new user",
             description = "Creates a new user account in the system and the identity provider. " +
-                    "A temporary password is generated and set in Keycloak — " +
-                    "the user must change it on first login. Restricted to ADMIN role."
+                    "The account is created without credentials — a VERIFY_EMAIL + UPDATE_PASSWORD " +
+                    "email is sent automatically so the user sets their own password on first access. " +
+                    "Restricted to ADMIN role."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "User created successfully — Location header contains the new user URI"),
@@ -72,8 +71,7 @@ public class CreateUserController {
                 LastName.of(request.lastName()),
                 Email.of(request.email()),
                 PhoneNumber.of(request.phone()),
-                Birthday.of(request.birthday()),
-                UUID.randomUUID().toString() // temporary password — never from client
+                Birthday.of(request.birthday())
         );
 
         UUID createdId = handler.handle(command);

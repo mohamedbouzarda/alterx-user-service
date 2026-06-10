@@ -15,8 +15,24 @@ import org.dxc.userservice.user.domain.valueobjects.LastName;
  */
 public interface IIdentityProviderPort {
 
-    ExternalAuthId createUser(FirstName firstName, LastName lastName,
-                              Email email, String temporaryPassword);
+    /**
+     * Creates a new user in the identity provider without credentials.
+     * Required actions {@code VERIFY_EMAIL} and {@code UPDATE_PASSWORD} are set
+     * automatically so the user must verify their email and set their own password
+     * before they can log in.
+     *
+     * @return the IdP-assigned subject UUID wrapped in {@link ExternalAuthId}
+     */
+    ExternalAuthId createUser(FirstName firstName, LastName lastName, Email email);
+
+    /**
+     * Sends a Keycloak "execute actions" email to the user containing links
+     * to complete {@code VERIFY_EMAIL} and {@code UPDATE_PASSWORD} flows.
+     * Must be called after {@link #createUser} once the user is persisted.
+     *
+     * @param externalAuthId the IdP subject UUID
+     */
+    void sendAccountSetupEmail(ExternalAuthId externalAuthId);
 
     void enableUser(ExternalAuthId externalAuthId);
 

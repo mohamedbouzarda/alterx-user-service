@@ -55,7 +55,6 @@ class CreateUserHandlerTest {
     private static final Email       EMAIL         = Email.of("fatima@dxc.com");
     private static final PhoneNumber PHONE         = PhoneNumber.of("+212600000000");
     private static final Birthday    BIRTHDAY      = Birthday.of(LocalDate.of(1995, 6, 15));
-    private static final String      TEMP_PASS     = "Temp@1234!";
     private static final String      KEYCLOAK_ID   = UUID.randomUUID().toString();
 
     @BeforeEach
@@ -73,8 +72,7 @@ class CreateUserHandlerTest {
                 LAST_NAME,
                 EMAIL,
                 PHONE,
-                BIRTHDAY,
-                TEMP_PASS
+                BIRTHDAY
         );
     }
 
@@ -89,7 +87,7 @@ class CreateUserHandlerTest {
         @BeforeEach
         void stubDependencies() {
             when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
-            when(identityProviderPort.createUser(FIRST_NAME, LAST_NAME, EMAIL, TEMP_PASS))
+            when(identityProviderPort.createUser(FIRST_NAME, LAST_NAME, EMAIL))
                     .thenReturn(ExternalAuthId.of(KEYCLOAK_ID));
         }
 
@@ -114,7 +112,7 @@ class CreateUserHandlerTest {
         void should_call_identity_provider_with_correct_arguments_when_command_is_valid() {
             sut.handle(validCommand());
 
-            verify(identityProviderPort).createUser(FIRST_NAME, LAST_NAME, EMAIL, TEMP_PASS);
+            verify(identityProviderPort).createUser(FIRST_NAME, LAST_NAME, EMAIL);
         }
 
         @Test
@@ -123,7 +121,7 @@ class CreateUserHandlerTest {
             sut.handle(validCommand());
 
             InOrder order = inOrder(identityProviderPort, userRepository);
-            order.verify(identityProviderPort).createUser(any(), any(), any(), any());
+            order.verify(identityProviderPort).createUser(any(), any(), any());
             order.verify(userRepository).save(any(User.class));
         }
 
@@ -137,6 +135,26 @@ class CreateUserHandlerTest {
             verify(userRepository).save(captor.capture());
             assertThat(captor.getValue().getExternalAuthId()).isNotNull();
             assertThat(captor.getValue().getExternalAuthId().value()).isEqualTo(KEYCLOAK_ID);
+        }
+
+        @Test
+        @DisplayName("should call sendAccountSetupEmail with the ExternalAuthId returned by the identity provider")
+        void should_call_send_account_setup_email_with_returned_external_auth_id() {
+            sut.handle(validCommand());
+
+            verify(identityProviderPort).sendAccountSetupEmail(ExternalAuthId.of(KEYCLOAK_ID));
+        }
+
+        @Test
+        @DisplayName("should still succeed when sendAccountSetupEmail throws — email failure is non-fatal")
+        void should_still_succeed_when_send_account_setup_email_throws() {
+            org.mockito.Mockito.doThrow(new RuntimeException("Mail server unavailable"))
+                    .when(identityProviderPort).sendAccountSetupEmail(any());
+
+            UUID result = sut.handle(validCommand());
+
+            assertThat(result).isNotNull();
+            verify(userRepository, times(1)).save(any(User.class));
         }
 
         @Test
@@ -185,7 +203,7 @@ class CreateUserHandlerTest {
         void should_never_call_identity_provider_when_email_already_exists() {
             try { sut.handle(validCommand()); } catch (DuplicateResourceException ignored) {}
 
-            verify(identityProviderPort, never()).createUser(any(), any(), any(), any());
+            verify(identityProviderPort, never()).createUser(any(), any(), any());
         }
 
         @Test
@@ -206,11 +224,11 @@ class CreateUserHandlerTest {
     }
 
     // =========================================================================
-    // Identity provider failure
+    // Identity provider failure — createUser
     // =========================================================================
 
     @Nested
-    @DisplayName("When the identity provider throws an exception")
+    @DisplayName("When the identity provider throws an exception on createUser")
     class WhenIdentityProviderFails {
 
         private final RuntimeException IDP_ERROR =
@@ -219,7 +237,7 @@ class CreateUserHandlerTest {
         @BeforeEach
         void stubIdpFailure() {
             when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
-            when(identityProviderPort.createUser(any(), any(), any(), any()))
+            when(identityProviderPort.createUser(any(), any(), any()))
                     .thenThrow(IDP_ERROR);
         }
 
