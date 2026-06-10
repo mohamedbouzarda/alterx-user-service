@@ -42,6 +42,11 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: false
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     producer:
@@ -148,6 +153,9 @@ kafka:
 outbox:
   batch-size: 50
   polling-interval-ms: 5000
+
+user-import:
+  max-rows: 500
 
 springdoc:
   api-docs:
