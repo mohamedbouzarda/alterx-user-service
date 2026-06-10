@@ -69,8 +69,8 @@ class CreateUserControllerTest extends AbstractControllerTest {
     class Created {
 
         @Test
-        @DisplayName("returns 201 and a Location header pointing to the new user")
-        void should_return_201_with_location_header() throws Exception {
+        @DisplayName("returns 201, a Location header, and the userId as a UUID string in the body")
+        void should_return_201_with_location_header_and_user_id_in_body() throws Exception {
             when(handler.handle(any())).thenReturn(CREATED_ID);
 
             mockMvc.perform(post("/api/v1/users")
@@ -79,7 +79,8 @@ class CreateUserControllerTest extends AbstractControllerTest {
                             .content(json(validRequest())))
                     .andExpect(status().isCreated())
                     .andExpect(header().string("Location",
-                            containsString("/api/v1/users/" + CREATED_ID)));
+                            containsString("/api/v1/users/" + CREATED_ID)))
+                    .andExpect(jsonPath("$.userId").value(CREATED_ID.toString()));
 
             verify(handler).handle(any());
         }

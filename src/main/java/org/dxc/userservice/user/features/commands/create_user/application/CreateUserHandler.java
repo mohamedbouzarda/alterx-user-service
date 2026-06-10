@@ -18,10 +18,9 @@ import java.util.UUID;
  * <h3>Orchestration sequence</h3>
  * <ol>
  *   <li>Check email uniqueness in the DB — fast fail before calling the IdP</li>
- *   <li>Build the User aggregate via Step Builder — raises UserCreatedEvent internally</li>
- *   <li>Persist the User (without externalAuthId yet)</li>
- *   <li>Create the account in the identity provider — returns ExternalAuthId</li>
- *   <li>Link the ExternalAuthId to the aggregate and persist again</li>
+ *   <li>Create the account in the identity provider — returns {@link ExternalAuthId}</li>
+ *   <li>Build the User aggregate via Step Builder, passing the ExternalAuthId directly</li>
+ *   <li>Persist the fully-formed aggregate in a single save</li>
  *   <li>Publish domain events to the Outbox</li>
  * </ol>
  *
@@ -30,11 +29,10 @@ import java.util.UUID;
  * by {@code ApplicationLayerScannerConfig} and wrapped in a transaction
  * by {@code TransactionalDecoratorProcessor}.
  *
- * <h3>Why persist twice?</h3>
- * <p>The User row must exist in the DB before calling the IdP so that if the
- * IdP call fails, the transaction rolls back cleanly — no orphan user in the DB.
- * After the IdP call succeeds, we update the same row with the ExternalAuthId.
- * Both saves happen in the same transaction.
+ * <h3>Single save</h3>
+ * <p>The IdP is called first so its result is available at build time.
+ * The aggregate is therefore complete when {@code save()} is called — no second
+ * save and no {@code linkExternalAuthId} mutator needed.
  */
 public class CreateUserHandler implements ICreateUserHandler {
 
@@ -61,19 +59,7 @@ public class CreateUserHandler implements ICreateUserHandler {
             throw new DuplicateResourceException("User", command.email().value());
         }
 
-        // 2. Build the aggregate via Step Builder — raises UserCreatedEvent
-        User user = User.createUserBuilder()
-                .firstName(command.firstName())
-                .lastName(command.lastName())
-                .email(command.email())
-                .phone(command.phone())
-                .birthday(command.birthday())
-                .build();
-
-        // 3. Persist without externalAuthId — same transaction, rolls back if IdP fails
-        userRepository.save(user);
-
-        // 4. Create account in identity provider
+        // 2. Create account in the identity provider first — get the ExternalAuthId
         ExternalAuthId externalAuthId = identityProviderPort.createUser(
                 command.firstName(),
                 command.lastName(),
@@ -81,11 +67,20 @@ public class CreateUserHandler implements ICreateUserHandler {
                 command.temporaryPassword()
         );
 
-        // 5. Link ExternalAuthId and persist again
-        user.linkExternalAuthId(externalAuthId);
+        // 3. Build the fully-formed aggregate — ExternalAuthId already known
+        User user = User.createUserBuilder()
+                .firstName(command.firstName())
+                .lastName(command.lastName())
+                .email(command.email())
+                .phone(command.phone())
+                .birthday(command.birthday())
+                .externalAuthId(externalAuthId)
+                .build();
+
+        // 4. Single save — aggregate is complete
         userRepository.save(user);
 
-        // 6. Publish domain events to Outbox (same transaction)
+        // 5. Publish domain events to Outbox (same transaction)
         eventPublisher.publishAll(user.pullDomainEvents());
 
         log.info("User [{}] created successfully with externalAuthId [{}]",

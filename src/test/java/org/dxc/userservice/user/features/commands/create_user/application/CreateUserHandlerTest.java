@@ -20,14 +20,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -68,10 +66,6 @@ class CreateUserHandlerTest {
         sut = new CreateUserHandler(userRepository, identityProviderPort, eventPublisher);
     }
 
-    /**
-     * Construit une commande valide avec tous les 7 champs dans l'ordre exact
-     * du record : (requesterId, firstName, lastName, email, phone, birthday, temporaryPassword).
-     */
     private CreateUserCommand validCommand() {
         return new CreateUserCommand(
                 REQUESTER_ID,
@@ -108,11 +102,11 @@ class CreateUserHandlerTest {
         }
 
         @Test
-        @DisplayName("should save the aggregate exactly twice — once before and once after the IdP call")
-        void should_save_aggregate_twice_when_command_is_valid() {
+        @DisplayName("should save the aggregate exactly once — single-save flow")
+        void should_save_aggregate_exactly_once_when_command_is_valid() {
             sut.handle(validCommand());
 
-            verify(userRepository, times(2)).save(any(User.class));
+            verify(userRepository, times(1)).save(any(User.class));
         }
 
         @Test
@@ -124,45 +118,33 @@ class CreateUserHandlerTest {
         }
 
         @Test
-        @DisplayName("should publish domain events after the second save")
-        void should_publish_domain_events_after_second_save_when_command_is_valid() {
+        @DisplayName("should call the identity provider BEFORE saving — ExternalAuthId is part of the aggregate at build time")
+        void should_call_identity_provider_before_saving_when_command_is_valid() {
+            sut.handle(validCommand());
+
+            InOrder order = inOrder(identityProviderPort, userRepository);
+            order.verify(identityProviderPort).createUser(any(), any(), any(), any());
+            order.verify(userRepository).save(any(User.class));
+        }
+
+        @Test
+        @DisplayName("should save the aggregate with ExternalAuthId already set")
+        void should_save_aggregate_with_external_auth_id_set_when_command_is_valid() {
+            ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+
+            sut.handle(validCommand());
+
+            verify(userRepository).save(captor.capture());
+            assertThat(captor.getValue().getExternalAuthId()).isNotNull();
+            assertThat(captor.getValue().getExternalAuthId().value()).isEqualTo(KEYCLOAK_ID);
+        }
+
+        @Test
+        @DisplayName("should publish domain events after saving")
+        void should_publish_domain_events_after_save_when_command_is_valid() {
             sut.handle(validCommand());
 
             verify(eventPublisher).publishAll(any());
-        }
-
-        @Test
-        @DisplayName("should persist the aggregate before calling the identity provider — rollback safety guarantee")
-        void should_persist_before_calling_identity_provider_when_command_is_valid() {
-            sut.handle(validCommand());
-
-            InOrder order = inOrder(userRepository, identityProviderPort);
-            order.verify(userRepository).save(any(User.class));
-            order.verify(identityProviderPort).createUser(any(), any(), any(), any());
-        }
-
-        @Test
-        @DisplayName("should link the ExternalAuthId on the aggregate before the second save")
-        void should_link_external_auth_id_before_second_save_when_command_is_valid() {
-            // ArgumentCaptor captures references, not snapshots — the handler reuses the same
-            // User instance for both saves. We use doAnswer to snapshot externalAuthId
-            // at the exact moment each save() is invoked, before the object is mutated further.
-            List<ExternalAuthId> idsAtSaveTime = new ArrayList<>();
-
-            doAnswer(invocation -> {
-                User u = invocation.getArgument(0);
-                idsAtSaveTime.add(u.getExternalAuthId()); // snapshot state NOW
-                return null;
-            }).when(userRepository).save(any(User.class));
-
-            sut.handle(validCommand());
-
-            assertThat(idsAtSaveTime).hasSize(2);
-            // First save : ExternalAuthId not yet linked
-            assertThat(idsAtSaveTime.get(0)).isNull();
-            // Second save : ExternalAuthId linked with the value returned by the IdP
-            assertThat(idsAtSaveTime.get(1)).isNotNull();
-            assertThat(idsAtSaveTime.get(1).value()).isEqualTo(KEYCLOAK_ID);
         }
 
         @Test
@@ -249,11 +231,11 @@ class CreateUserHandlerTest {
         }
 
         @Test
-        @DisplayName("should perform exactly one save before the IdP failure — no second save")
-        void should_perform_only_first_save_when_idp_fails() {
+        @DisplayName("should never save — IdP is called before save so no DB write occurs on failure")
+        void should_never_save_when_idp_fails() {
             try { sut.handle(validCommand()); } catch (RuntimeException ignored) {}
 
-            verify(userRepository, times(1)).save(any());
+            verify(userRepository, never()).save(any());
         }
 
         @Test

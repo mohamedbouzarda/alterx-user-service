@@ -39,6 +39,7 @@ class UserTest {
                 .email(EMAIL)
                 .phone(PHONE)
                 .birthday(BIRTHDAY)
+                .externalAuthId(EXT_ID)
                 .build();
     }
 
@@ -84,9 +85,9 @@ class UserTest {
         }
 
         @Test
-        @DisplayName("should leave externalAuthId null until explicitly linked")
-        void should_leave_external_auth_id_null_until_explicitly_linked() {
-            assertThat(sut.getExternalAuthId()).isNull();
+        @DisplayName("should set externalAuthId from the value provided in the builder")
+        void should_set_external_auth_id_from_builder() {
+            assertThat(sut.getExternalAuthId()).isEqualTo(EXT_ID);
         }
 
         @Test
@@ -140,38 +141,6 @@ class UserTest {
             assertThat(sut.getRoles()).containsExactly(UserRole.ADMIN);
             assertThat(sut.getCreatedAt()).isEqualTo(created);
             assertThat(sut.pullDomainEvents()).isEmpty();
-        }
-    }
-
-    // =========================================================================
-    // linkExternalAuthId
-    // =========================================================================
-
-    @Nested
-    @DisplayName("linkExternalAuthId()")
-    class WhenLinkExternalAuthId {
-
-        @Test
-        @DisplayName("should link the Keycloak ID when externalAuthId is currently null")
-        void should_link_keycloak_id_when_external_auth_id_is_currently_null() {
-            User sut = buildActiveUser();
-            sut.pullDomainEvents(); // clear creation event
-
-            ExternalAuthId newId = ExternalAuthId.of(UUID.randomUUID().toString());
-            sut.linkExternalAuthId(newId);
-
-            assertThat(sut.getExternalAuthId()).isEqualTo(newId);
-        }
-
-        @Test
-        @DisplayName("should throw InvalidEntityStateTransitionException when externalAuthId is already set")
-        void should_throw_when_external_auth_id_is_already_set() {
-            User sut = reconstituteActiveUser(); // already has EXT_ID linked
-            ExternalAuthId another = ExternalAuthId.of(UUID.randomUUID().toString());
-
-            assertThatThrownBy(() -> sut.linkExternalAuthId(another))
-                    .isInstanceOf(InvalidEntityStateTransitionException.class)
-                    .hasMessageContaining("Keycloak ID is already linked");
         }
     }
 

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.dxc.userservice.user.domain.valueobjects.*;
 import org.dxc.userservice.user.features.commands.create_user.application.CreateUserCommand;
 import org.dxc.userservice.user.features.commands.create_user.application.port.in.ICreateUserHandler;
@@ -13,10 +14,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.net.URI;
 import java.util.UUID;
+
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * REST controller for the CreateUser use case.
@@ -43,6 +44,8 @@ public class CreateUserController {
         this.handler = handler;
     }
 
+    public record ResponseBody(String userId) {}
+
     @Operation(
             summary = "Create a new user",
             description = "Creates a new user account in the system and the identity provider. " +
@@ -57,7 +60,7 @@ public class CreateUserController {
     })
     @PostMapping
     @RolesAllowed("ADMIN")
-    public ResponseEntity<Void> createUser(
+    public ResponseEntity<ResponseBody> createUser(
             @Valid @RequestBody CreateUserRequest request,
             @AuthenticationPrincipal Jwt jwt) {
 
@@ -75,12 +78,12 @@ public class CreateUserController {
 
         UUID createdId = handler.handle(command);
 
-        URI location = ServletUriComponentsBuilder
-                .fromCurrentRequest()
-                .path("/{id}")
-                .buildAndExpand(createdId)
-                .toUri();
-
-        return ResponseEntity.created(location).build();
+        return ResponseEntity
+                .created(ServletUriComponentsBuilder
+                        .fromCurrentRequest()
+                        .path("/{id}")
+                        .buildAndExpand(createdId)
+                        .toUri())
+                .body(new ResponseBody(createdId.toString()));
     }
 }

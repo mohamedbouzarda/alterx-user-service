@@ -8,6 +8,8 @@ spring:
   cloud:
     config:
       enabled: false
+    discovery:
+      enabled: false
   config:
     import: "optional:configserver:"
 
@@ -26,7 +28,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: none
-    show-sql: true
+    show-sql: false
     open-in-view: false
     properties:
       hibernate:
@@ -45,7 +47,7 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-      acks: all
+      #acks: all
       retries: 3
       properties:
         enable.idempotence: true
@@ -125,13 +127,13 @@ management:
   endpoint:
     health:
       show-details: when-authorized
-  metrics:
-    export:
-      prometheus:
-        enabled: true
   tracing:
     sampling:
       probability: 1.0
+  prometheus:
+    metrics:
+      export:
+        enabled: true
 
 kafka:
   topics:
@@ -164,6 +166,18 @@ springdoc:
 logging:
   level:
     root: INFO
-    org.dxc.userservice: INFO
+    org.dxc.userservice: DEBUG
+    # ── Security ─────────────────────────────────
     org.springframework.security: WARN
+    # ── Hibernate / SQL ──────────────────────────
     org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN
+    org.hibernate.type.descriptor.sql: WARN
+    # ── Kafka ────────────────────────────────────
+    org.apache.kafka: WARN
+    org.springframework.kafka: WARN
+    kafka: WARN
+    # ── Eureka / Service Discovery ───────────────
+    com.netflix.discovery: WARN
+    com.netflix.eureka: WARN
+    org.springframework.cloud.netflix.eureka: WARN

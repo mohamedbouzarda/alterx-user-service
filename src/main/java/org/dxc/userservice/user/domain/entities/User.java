@@ -65,13 +65,18 @@ public final class User extends AggregateRoot<UUID> {
      * Creation constructor — called by the Step Builder.
      * Generates a new UUID, sets status to ACTIVE, stamps createdAt.
      * Raises {@link UserCreatedEvent}.
+     *
+     * <p>{@code externalAuthId} is supplied upfront (returned by the IdP before this
+     * constructor is called) so the aggregate is complete in a single save.
      */
-    private User(FirstName firstName,
+    private User(ExternalAuthId externalAuthId,
+                 FirstName firstName,
                  LastName lastName,
                  Email email,
                  PhoneNumber phone,
                  Birthday birthday) {
         super(UUID.randomUUID());
+        this.externalAuthId = externalAuthId;
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;
@@ -163,21 +168,6 @@ public final class User extends AggregateRoot<UUID> {
     // =========================================================================
     // Domain operations — lifecycle
     // =========================================================================
-
-    /**
-     * Links the Keycloak subject UUID to this user after successful Keycloak registration.
-     * Called by the application layer (CreateUserHandler) immediately after the Keycloak
-     * adapter creates the account.
-     *
-     * @param externalAuthId the Keycloak subject UUID returned by the Admin API
-     * @throws InvalidEntityStateTransitionException if externalAuthId is already set
-     */
-    public void linkExternalAuthId(ExternalAuthId externalAuthId) {
-        if (this.externalAuthId != null)
-            throw new InvalidEntityStateTransitionException(
-                    "Keycloak ID is already linked for user [" + this.id + "]. Cannot overwrite.");
-        this.externalAuthId = externalAuthId;
-    }
 
     /**
      * Activates an inactive user account.
@@ -378,7 +368,11 @@ public final class User extends AggregateRoot<UUID> {
     }
 
     public interface BirthdayStep {
-        TerminalStep birthday(Birthday birthday);
+        ExternalAuthIdStep birthday(Birthday birthday);
+    }
+
+    public interface ExternalAuthIdStep {
+        TerminalStep externalAuthId(ExternalAuthId externalAuthId);
     }
 
     public interface TerminalStep {
@@ -386,13 +380,15 @@ public final class User extends AggregateRoot<UUID> {
     }
 
     public static final class CreateUserSteps
-            implements FirstNameStep, LastNameStep, EmailStep, PhoneStep, BirthdayStep, TerminalStep {
+            implements FirstNameStep, LastNameStep, EmailStep, PhoneStep,
+                       BirthdayStep, ExternalAuthIdStep, TerminalStep {
 
         private FirstName firstName;
         private LastName lastName;
         private Email email;
         private PhoneNumber phone;
         private Birthday birthday;
+        private ExternalAuthId externalAuthId;
 
         @Override
         public LastNameStep firstName(FirstName firstName) {
@@ -419,14 +415,20 @@ public final class User extends AggregateRoot<UUID> {
         }
 
         @Override
-        public TerminalStep birthday(Birthday birthday) {
+        public ExternalAuthIdStep birthday(Birthday birthday) {
             this.birthday = birthday;
             return this;
         }
 
         @Override
+        public TerminalStep externalAuthId(ExternalAuthId externalAuthId) {
+            this.externalAuthId = externalAuthId;
+            return this;
+        }
+
+        @Override
         public User build() {
-            return new User(firstName, lastName, email, phone, birthday);
+            return new User(externalAuthId, firstName, lastName, email, phone, birthday);
         }
     }
 }
