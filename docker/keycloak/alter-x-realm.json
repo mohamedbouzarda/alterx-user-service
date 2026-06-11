@@ -14,6 +14,16 @@
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
 
+  "smtpServer": {
+    "host": "mailhog",
+    "port": "1025",
+    "from": "no-reply@alter-x.local",
+    "fromDisplayName": "Alter-X Platform",
+    "ssl": "false",
+    "starttls": "false",
+    "auth": "false"
+  },
+
   "roles": {
     "realm": [
       {
@@ -90,6 +100,44 @@
         "offline_access",
         "microprofile-jwt"
       ]
+    },
+    {
+      "clientId": "swagger-ui",
+      "name": "Swagger UI",
+      "description": "Public client for Swagger UI — Authorization Code + PKCE flow for local API testing",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "bearerOnly": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "clientAuthenticatorType": "client-secret",
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:8082/swagger-ui/oauth2-redirect.html"
+      ],
+      "webOrigins": [
+        "http://localhost:8082"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "web-origins",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
     }
   ],
 
@@ -111,6 +159,24 @@
           "query-clients"
         ]
       }
+    },
+    {
+      "username": "admin-test",
+      "enabled": true,
+      "email": "admin-test@alter-x.local",
+      "firstName": "Admin",
+      "lastName": "Test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
     }
   ]
 }

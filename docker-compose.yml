@@ -123,6 +123,19 @@ services:
       start_period: 60s
 
   # ──────────────────────────────────────────────────────────
+  # Mailhog  — local SMTP server + web UI for catching emails
+  #   SMTP : localhost:1025  (used by Keycloak)
+  #   UI   : http://localhost:8025
+  # ──────────────────────────────────────────────────────────
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: alter-x-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI
+
+  # ──────────────────────────────────────────────────────────
   # Adminer  — lightweight PostgreSQL web UI
   #   URL      : http://localhost:8888
   #   System   : PostgreSQL
