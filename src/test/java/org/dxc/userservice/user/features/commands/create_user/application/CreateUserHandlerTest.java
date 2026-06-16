@@ -5,6 +5,7 @@ import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.shared.domain.events.IDomainEvent;
 import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.events.UserCreatedEvent;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Birthday;
 import org.dxc.userservice.user.domain.valueobjects.Email;
@@ -138,23 +139,11 @@ class CreateUserHandlerTest {
         }
 
         @Test
-        @DisplayName("should call sendAccountSetupEmail with the ExternalAuthId returned by the identity provider")
-        void should_call_send_account_setup_email_with_returned_external_auth_id() {
+        @DisplayName("should never call sendAccountSetupEmail directly — email is now decoupled via event")
+        void should_never_call_sendAccountSetupEmail_directly_when_command_is_valid() {
             sut.handle(validCommand());
 
-            verify(identityProviderPort).sendAccountSetupEmail(ExternalAuthId.of(KEYCLOAK_ID));
-        }
-
-        @Test
-        @DisplayName("should still succeed when sendAccountSetupEmail throws — email failure is non-fatal")
-        void should_still_succeed_when_send_account_setup_email_throws() {
-            org.mockito.Mockito.doThrow(new RuntimeException("Mail server unavailable"))
-                    .when(identityProviderPort).sendAccountSetupEmail(any());
-
-            UUID result = sut.handle(validCommand());
-
-            assertThat(result).isNotNull();
-            verify(userRepository, times(1)).save(any(User.class));
+            verify(identityProviderPort, never()).sendAccountSetupEmail(any());
         }
 
         @Test
@@ -166,15 +155,18 @@ class CreateUserHandlerTest {
         }
 
         @Test
-        @DisplayName("should publish at least one domain event — UserCreatedEvent raised by the aggregate")
-        void should_publish_at_least_one_domain_event_when_command_is_valid() {
+        @DisplayName("should publish a UserCreatedEvent carrying the ExternalAuthId assigned by the identity provider")
+        void should_publish_user_created_event_carrying_external_auth_id_when_command_is_valid() {
             @SuppressWarnings("unchecked")
             ArgumentCaptor<List<IDomainEvent>> captor = ArgumentCaptor.forClass(List.class);
 
             sut.handle(validCommand());
 
             verify(eventPublisher).publishAll(captor.capture());
-            assertThat(captor.getValue()).isNotEmpty();
+            assertThat(captor.getValue()).hasSize(1);
+            assertThat(captor.getValue().get(0)).isInstanceOf(UserCreatedEvent.class);
+            UserCreatedEvent event = (UserCreatedEvent) captor.getValue().get(0);
+            assertThat(event.getExternalAuthId().value()).isEqualTo(KEYCLOAK_ID);
         }
     }
 

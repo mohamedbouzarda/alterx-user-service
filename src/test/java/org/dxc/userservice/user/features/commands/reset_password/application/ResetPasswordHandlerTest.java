@@ -1,10 +1,12 @@
 package org.dxc.userservice.user.features.commands.reset_password.application;
 
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.shared.domain.events.IDomainEvent;
 import org.dxc.userservice.shared.domain.exceptions.InvalidEntityStateTransitionException;
-import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.enums.UserStatus;
+import org.dxc.userservice.user.domain.events.PasswordResetRequestedEvent;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Birthday;
 import org.dxc.userservice.user.domain.valueobjects.Email;
@@ -20,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -27,7 +30,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -40,10 +42,9 @@ class ResetPasswordHandlerTest {
     // Collaborateurs & SUT
     // =========================================================================
 
-    // No IEventPublisher — ResetPasswordHandler has only 2 dependencies
-    private IUserRepository       userRepository;
-    private IIdentityProviderPort identityProviderPort;
-    private ResetPasswordHandler  sut;
+    private IUserRepository    userRepository;
+    private IEventPublisher    eventPublisher;
+    private ResetPasswordHandler sut;
 
     // =========================================================================
     // Fixtures partagées
@@ -62,9 +63,9 @@ class ResetPasswordHandlerTest {
 
     @BeforeEach
     void setUp() {
-        userRepository       = mock(IUserRepository.class);
-        identityProviderPort = mock(IIdentityProviderPort.class);
-        sut = new ResetPasswordHandler(userRepository, identityProviderPort);
+        userRepository = mock(IUserRepository.class);
+        eventPublisher = mock(IEventPublisher.class);
+        sut = new ResetPasswordHandler(userRepository, eventPublisher);
     }
 
     private ResetPasswordCommand validCommand() {
@@ -97,26 +98,30 @@ class ResetPasswordHandlerTest {
         }
 
         @Test
-        @DisplayName("should call resetPassword on the identity provider with the user's ExternalAuthId")
-        void should_call_reset_password_with_correct_external_auth_id_when_user_is_active() {
+        @DisplayName("should publish a PasswordResetRequestedEvent")
+        void should_publish_password_reset_requested_event_when_user_is_active() {
             sut.handle(validCommand());
 
-            verify(identityProviderPort).resetPassword(eq(EXTERNAL_AUTH_ID), any(String.class));
+            verify(eventPublisher).publishAll(any());
         }
 
         @Test
-        @DisplayName("should generate a non-blank temporary password and pass it to the identity provider")
-        void should_generate_non_blank_temporary_password_when_user_is_active() {
-            ArgumentCaptor<String> passwordCaptor = ArgumentCaptor.forClass(String.class);
+        @DisplayName("should publish exactly one event carrying the user's ExternalAuthId")
+        void should_publish_event_carrying_correct_external_auth_id_when_user_is_active() {
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<List<IDomainEvent>> captor = ArgumentCaptor.forClass(List.class);
 
             sut.handle(validCommand());
 
-            verify(identityProviderPort).resetPassword(any(), passwordCaptor.capture());
-            assertThat(passwordCaptor.getValue()).isNotBlank();
+            verify(eventPublisher).publishAll(captor.capture());
+            assertThat(captor.getValue()).hasSize(1);
+            assertThat(captor.getValue().get(0)).isInstanceOf(PasswordResetRequestedEvent.class);
+            PasswordResetRequestedEvent event = (PasswordResetRequestedEvent) captor.getValue().get(0);
+            assertThat(event.getExternalAuthId()).isEqualTo(EXTERNAL_AUTH_ID);
         }
 
         @Test
-        @DisplayName("should never save to the database — password lives only in the identity provider")
+        @DisplayName("should never save — reset is purely event-driven, no DB write needed")
         void should_never_save_to_database_when_user_is_active() {
             sut.handle(validCommand());
 
@@ -145,11 +150,11 @@ class ResetPasswordHandlerTest {
         }
 
         @Test
-        @DisplayName("should never call the identity provider when the user does not exist")
-        void should_never_call_identity_provider_when_user_does_not_exist() {
+        @DisplayName("should never publish events when the user does not exist")
+        void should_never_publish_events_when_user_does_not_exist() {
             try { sut.handle(validCommand()); } catch (ResourceNotFoundException ignored) {}
 
-            verify(identityProviderPort, never()).resetPassword(any(), any());
+            verify(eventPublisher, never()).publishAll(any());
         }
 
         @Test
@@ -183,11 +188,11 @@ class ResetPasswordHandlerTest {
         }
 
         @Test
-        @DisplayName("should never call the identity provider when the user is INACTIVE")
-        void should_never_call_identity_provider_when_user_is_inactive() {
+        @DisplayName("should never publish events when the user is INACTIVE")
+        void should_never_publish_events_when_user_is_inactive() {
             try { sut.handle(validCommand()); } catch (InvalidEntityStateTransitionException ignored) {}
 
-            verify(identityProviderPort, never()).resetPassword(any(), any());
+            verify(eventPublisher, never()).publishAll(any());
         }
 
         @Test
