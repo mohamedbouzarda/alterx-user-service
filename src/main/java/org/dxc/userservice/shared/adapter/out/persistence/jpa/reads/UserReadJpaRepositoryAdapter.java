@@ -1,6 +1,7 @@
 package org.dxc.userservice.shared.adapter.out.persistence.jpa.reads;
 
 import com.querydsl.core.types.Predicate;
+import org.dxc.userservice.shared.adapter.out.persistence.jpa.entities.UserJpaEntity;
 import org.dxc.userservice.shared.adapter.out.persistence.jpa.predicates.UserPredicateBuilder;
 import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.shared.query.pagination.PageQuery;
@@ -8,7 +9,10 @@ import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.filter_users.application.UserFilter;
 import org.dxc.userservice.user.features.queries.filter_users.application.port.out.IFilterUsersReadModel;
+import org.dxc.userservice.user.features.queries.get_user_by_email.application.port.out.IGetUserByEmailReadModel;
+import org.dxc.userservice.user.features.queries.get_user_by_id.application.port.out.IGetUserByIdReadModel;
 import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.out.IGetUsersByRoleReadModel;
+import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,6 +22,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -29,6 +34,8 @@ import java.util.UUID;
  *
  * <p>Implements:
  * <ul>
+ *   <li>{@link IGetUserByIdReadModel}    — single user by UUID</li>
+ *   <li>{@link IGetUserByEmailReadModel} — single user by email</li>
  *   <li>{@link IGetUsersByRoleReadModel} — paginated users by role</li>
  *   <li>{@link IFilterUsersReadModel}    — dynamic filtering via QueryDSL</li>
  * </ul>
@@ -36,12 +43,27 @@ import java.util.UUID;
 @Repository
 @Transactional(readOnly = true)
 public class UserReadJpaRepositoryAdapter
-        implements IGetUsersByRoleReadModel, IFilterUsersReadModel {
+        implements IGetUserByIdReadModel, IGetUserByEmailReadModel,
+                   IGetUsersByRoleReadModel, IFilterUsersReadModel {
 
     private final IUserJpaRepository jpaRepository;
 
     public UserReadJpaRepositoryAdapter(IUserJpaRepository jpaRepository) {
         this.jpaRepository = jpaRepository;
+    }
+
+    // ── IGetUserByIdReadModel ─────────────────────────────────────────────────
+
+    @Override
+    public Optional<UserDetailResponse> findById(UUID id) {
+        return jpaRepository.findById(id).map(this::toDetailResponse);
+    }
+
+    // ── IGetUserByEmailReadModel ──────────────────────────────────────────────
+
+    @Override
+    public Optional<UserDetailResponse> findByEmail(String email) {
+        return jpaRepository.findByEmail(email).map(this::toDetailResponse);
     }
 
     // ── IGetUsersByRoleReadModel ───────────────────────────────────────────────
@@ -87,7 +109,22 @@ public class UserReadJpaRepositoryAdapter
         return jpaRepository.findSummariesByIds(matchingIds, pageable);
     }
 
-    // ── Shared helper ─────────────────────────────────────────────────────────
+    // ── Shared helpers ────────────────────────────────────────────────────────
+
+    private UserDetailResponse toDetailResponse(UserJpaEntity e) {
+        return new UserDetailResponse(
+                e.getId(),
+                e.getExternalAuthId(),
+                e.getFirstName(),
+                e.getLastName(),
+                e.getEmail(),
+                e.getPhone(),
+                e.getBirthday(),
+                e.getStatus(),
+                e.getRoles(),
+                e.getDomainCreatedAt()
+        );
+    }
 
     private Pageable toPageable(PageQuery pageQuery) {
         if (pageQuery.sort() == null)
