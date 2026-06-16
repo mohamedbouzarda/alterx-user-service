@@ -6,6 +6,7 @@ import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.out.IGetUsersByRoleReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,7 +38,7 @@ class GetUsersByRoleHandlerTest {
     @BeforeEach
     void setUp() {
         readModel = mock(IGetUsersByRoleReadModel.class);
-        sut = new GetUsersByRoleHandler(readModel);
+        sut = new GetUsersByRoleHandler(readModel, new UserDomainToDto());
     }
 
     // =========================================================================
@@ -49,7 +50,7 @@ class GetUsersByRoleHandlerTest {
 
     /**
      * Builds a mock IUserSummaryProjection with all required getters stubbed.
-     * UserDomainToDto.toSummaryResponse() calls every getter — they must be non-null.
+     * toSummaryResponse() calls every getter — they must be non-null.
      */
     private IUserSummaryProjection mockProjection() {
         IUserSummaryProjection projection = mock(IUserSummaryProjection.class);

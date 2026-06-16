@@ -10,21 +10,23 @@ import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
  * Handler for the FilterUsers use case.
  *
  * <p>Delegates entirely to the read model — no domain aggregate loaded.
- * Maps JPA projections to DTOs via the static {@link UserDomainToDto} mapper.
+ * Maps JPA projections to DTOs via the injected {@link UserDomainToDto} mapper.
  */
 public class FilterUsersHandler implements IFilterUsersHandler {
 
     private final IFilterUsersReadModel readModel;
+    private final UserDomainToDto       mapper;
 
-    public FilterUsersHandler(IFilterUsersReadModel readModel) {
+    public FilterUsersHandler(IFilterUsersReadModel readModel, UserDomainToDto mapper) {
         this.readModel = readModel;
+        this.mapper    = mapper;
     }
 
     @Override
     public PageResult<UserSummaryResponse> handle(FilterUsersQuery query) {
         return PageResult.from(
                 readModel.filter(query.filter(), query.pageQuery()),
-                UserDomainToDto::toSummaryResponse
+                mapper::toSummaryResponse
         );
     }
 }
