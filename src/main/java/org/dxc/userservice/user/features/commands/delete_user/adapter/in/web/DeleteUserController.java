@@ -8,8 +8,6 @@ import jakarta.annotation.security.RolesAllowed;
 import org.dxc.userservice.user.features.commands.delete_user.application.DeleteUserCommand;
 import org.dxc.userservice.user.features.commands.delete_user.application.port.in.IDeleteUserHandler;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -41,11 +39,8 @@ public class DeleteUserController {
     })
     @DeleteMapping("/{id}")
     @RolesAllowed("ADMIN")
-    public ResponseEntity<Void> deleteUser(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
-
-        handler.handle(new DeleteUserCommand(id, UUID.fromString(jwt.getSubject())));
+    public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
+        handler.handle(new DeleteUserCommand(id));
         return ResponseEntity.noContent().build();
     }
 }

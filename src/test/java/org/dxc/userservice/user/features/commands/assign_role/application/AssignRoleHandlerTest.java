@@ -55,7 +55,6 @@ class AssignRoleHandlerTest {
     // =========================================================================
 
     private static final UUID           USER_ID          = UUID.randomUUID();
-    private static final UUID           REQUESTER_ID     = UUID.randomUUID();
     private static final UserRole       ROLE             = UserRole.CHANGE_LEAD;
     private static final ExternalAuthId EXTERNAL_AUTH_ID =
             ExternalAuthId.of(UUID.randomUUID().toString());
@@ -75,7 +74,7 @@ class AssignRoleHandlerTest {
     }
 
     private AssignRoleCommand validCommand() {
-        return new AssignRoleCommand(USER_ID, ROLE, REQUESTER_ID);
+        return new AssignRoleCommand(USER_ID, ROLE);
     }
 
     private User reconstituteUser(UserStatus status, Set<UserRole> roles) {

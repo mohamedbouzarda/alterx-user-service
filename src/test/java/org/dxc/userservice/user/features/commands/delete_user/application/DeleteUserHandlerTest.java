@@ -54,7 +54,6 @@ class DeleteUserHandlerTest {
     // =========================================================================
 
     private static final UUID           USER_ID          = UUID.randomUUID();
-    private static final UUID           REQUESTER_ID     = UUID.randomUUID();
     private static final ExternalAuthId EXTERNAL_AUTH_ID =
             ExternalAuthId.of(UUID.randomUUID().toString());
 
@@ -73,7 +72,7 @@ class DeleteUserHandlerTest {
     }
 
     private DeleteUserCommand validCommand() {
-        return new DeleteUserCommand(USER_ID, REQUESTER_ID);
+        return new DeleteUserCommand(USER_ID);
     }
 
     private User reconstituteUser(UserStatus status) {

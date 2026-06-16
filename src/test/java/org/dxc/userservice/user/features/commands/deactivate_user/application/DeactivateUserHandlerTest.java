@@ -54,7 +54,6 @@ class DeactivateUserHandlerTest {
     // =========================================================================
 
     private static final UUID           USER_ID          = UUID.randomUUID();
-    private static final UUID           REQUESTER_ID     = UUID.randomUUID();
     private static final ExternalAuthId EXTERNAL_AUTH_ID =
             ExternalAuthId.of(UUID.randomUUID().toString());
 
@@ -73,7 +72,7 @@ class DeactivateUserHandlerTest {
     }
 
     private DeactivateUserCommand validCommand() {
-        return new DeactivateUserCommand(USER_ID, REQUESTER_ID);
+        return new DeactivateUserCommand(USER_ID);
     }
 
     /**

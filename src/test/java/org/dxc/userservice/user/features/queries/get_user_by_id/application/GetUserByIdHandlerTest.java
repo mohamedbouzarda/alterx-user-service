@@ -1,15 +1,8 @@
 package org.dxc.userservice.user.features.queries.get_user_by_id.application;
 
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
-import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.enums.UserStatus;
-import org.dxc.userservice.user.domain.repository.IUserRepository;
-import org.dxc.userservice.user.domain.valueobjects.Birthday;
-import org.dxc.userservice.user.domain.valueobjects.Email;
-import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
-import org.dxc.userservice.user.domain.valueobjects.FirstName;
-import org.dxc.userservice.user.domain.valueobjects.LastName;
-import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.features.queries.get_user_by_id.application.port.out.IGetUserByIdReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,45 +23,29 @@ import static org.mockito.Mockito.when;
 @DisplayName("GetUserByIdHandler")
 class GetUserByIdHandlerTest {
 
-    // =========================================================================
-    // Collaborateurs & SUT
-    // =========================================================================
+    private IGetUserByIdReadModel readModel;
+    private GetUserByIdHandler    sut;
 
-    private IUserRepository    userRepository;
-    private GetUserByIdHandler sut;
+    private static final UUID USER_ID = UUID.randomUUID();
 
-    // =========================================================================
-    // Fixtures partagées
-    // =========================================================================
-
-    private static final UUID           USER_ID          = UUID.randomUUID();
-    private static final ExternalAuthId EXTERNAL_AUTH_ID =
-            ExternalAuthId.of(UUID.randomUUID().toString());
-
-    private static final FirstName   FIRST_NAME = FirstName.of("Fatima");
-    private static final LastName    LAST_NAME  = LastName.of("Zahrae");
-    private static final Email       EMAIL      = Email.of("fatima@dxc.com");
-    private static final PhoneNumber PHONE      = PhoneNumber.of("+212600000000");
-    private static final Birthday    BIRTHDAY   = Birthday.of(LocalDate.of(1995, 6, 15));
-    private static final Instant     CREATED_AT = Instant.now();
+    private static final UserDetailResponse RESPONSE = new UserDetailResponse(
+            USER_ID,
+            UUID.randomUUID().toString(),
+            "Fatima",
+            "Zahrae",
+            "fatima@dxc.com",
+            "+212600000000",
+            LocalDate.of(1995, 6, 15),
+            UserStatus.ACTIVE,
+            Set.of(),
+            Instant.now()
+    );
 
     @BeforeEach
     void setUp() {
-        userRepository = mock(IUserRepository.class);
-        sut = new GetUserByIdHandler(userRepository);
+        readModel = mock(IGetUserByIdReadModel.class);
+        sut = new GetUserByIdHandler(readModel);
     }
-
-    private User reconstituteActiveUser() {
-        return User.reconstitute(
-                USER_ID, EXTERNAL_AUTH_ID,
-                FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), CREATED_AT
-        );
-    }
-
-    // =========================================================================
-    // User found
-    // =========================================================================
 
     @Nested
     @DisplayName("When the user exists")
@@ -76,16 +53,15 @@ class GetUserByIdHandlerTest {
 
         @BeforeEach
         void stubFindById() {
-            when(userRepository.findById(USER_ID))
-                    .thenReturn(Optional.of(reconstituteActiveUser()));
+            when(readModel.findById(USER_ID)).thenReturn(Optional.of(RESPONSE));
         }
 
         @Test
-        @DisplayName("should return a non-null UserDetailResponse when the user exists")
-        void should_return_non_null_response_when_user_exists() {
+        @DisplayName("should return the UserDetailResponse from the read model")
+        void should_return_response_when_user_exists() {
             UserDetailResponse result = sut.handle(new GetUserByIdQuery(USER_ID));
 
-            assertThat(result).isNotNull();
+            assertThat(result).isSameAs(RESPONSE);
         }
 
         @Test
@@ -95,25 +71,7 @@ class GetUserByIdHandlerTest {
 
             assertThat(result.id()).isEqualTo(USER_ID);
         }
-
-        @Test
-        @DisplayName("should return a response with correctly mapped scalar fields")
-        void should_return_response_with_correctly_mapped_fields_when_user_exists() {
-            UserDetailResponse result = sut.handle(new GetUserByIdQuery(USER_ID));
-
-            assertThat(result.firstName()).isEqualTo(FIRST_NAME.value());
-            assertThat(result.lastName()).isEqualTo(LAST_NAME.value());
-            assertThat(result.email()).isEqualTo(EMAIL.value());
-            assertThat(result.phone()).isEqualTo(PHONE.value());
-            assertThat(result.birthday()).isEqualTo(BIRTHDAY.value());
-            assertThat(result.status()).isEqualTo(UserStatus.ACTIVE);
-            assertThat(result.externalAuthId()).isEqualTo(EXTERNAL_AUTH_ID.value());
-        }
     }
-
-    // =========================================================================
-    // User not found
-    // =========================================================================
 
     @Nested
     @DisplayName("When the user does not exist")
@@ -121,7 +79,7 @@ class GetUserByIdHandlerTest {
 
         @BeforeEach
         void stubFindByIdEmpty() {
-            when(userRepository.findById(USER_ID)).thenReturn(Optional.empty());
+            when(readModel.findById(USER_ID)).thenReturn(Optional.empty());
         }
 
         @Test

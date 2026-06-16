@@ -2,15 +2,8 @@ package org.dxc.userservice.user.features.queries.get_user_by_email.application;
 
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.domain.exceptions.InvalidValueObjectException;
-import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.enums.UserStatus;
-import org.dxc.userservice.user.domain.repository.IUserRepository;
-import org.dxc.userservice.user.domain.valueobjects.Birthday;
-import org.dxc.userservice.user.domain.valueobjects.Email;
-import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
-import org.dxc.userservice.user.domain.valueobjects.FirstName;
-import org.dxc.userservice.user.domain.valueobjects.LastName;
-import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.features.queries.get_user_by_email.application.port.out.IGetUserByEmailReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,45 +27,30 @@ import static org.mockito.ArgumentMatchers.any;
 @DisplayName("GetUserByEmailHandler")
 class GetUserByEmailHandlerTest {
 
-    // =========================================================================
-    // Collaborateurs & SUT
-    // =========================================================================
+    private IGetUserByEmailReadModel readModel;
+    private GetUserByEmailHandler    sut;
 
-    private IUserRepository       userRepository;
-    private GetUserByEmailHandler sut;
+    private static final String VALID_EMAIL_STR = "fatima@dxc.com";
+    private static final UUID   USER_ID         = UUID.randomUUID();
 
-    // =========================================================================
-    // Fixtures partagées
-    // =========================================================================
-
-    private static final String      VALID_EMAIL_STR  = "fatima@dxc.com";
-    private static final Email       EMAIL            = Email.of(VALID_EMAIL_STR);
-    private static final UUID        USER_ID          = UUID.randomUUID();
-    private static final ExternalAuthId EXTERNAL_AUTH_ID =
-            ExternalAuthId.of(UUID.randomUUID().toString());
-
-    private static final FirstName   FIRST_NAME = FirstName.of("Fatima");
-    private static final LastName    LAST_NAME  = LastName.of("Zahrae");
-    private static final PhoneNumber PHONE      = PhoneNumber.of("+212600000000");
-    private static final Birthday    BIRTHDAY   = Birthday.of(LocalDate.of(1995, 6, 15));
+    private static final UserDetailResponse RESPONSE = new UserDetailResponse(
+            USER_ID,
+            UUID.randomUUID().toString(),
+            "Fatima",
+            "Zahrae",
+            VALID_EMAIL_STR,
+            "+212600000000",
+            LocalDate.of(1995, 6, 15),
+            UserStatus.ACTIVE,
+            Set.of(),
+            Instant.now()
+    );
 
     @BeforeEach
     void setUp() {
-        userRepository = mock(IUserRepository.class);
-        sut = new GetUserByEmailHandler(userRepository);
+        readModel = mock(IGetUserByEmailReadModel.class);
+        sut = new GetUserByEmailHandler(readModel);
     }
-
-    private User reconstituteActiveUser() {
-        return User.reconstitute(
-                USER_ID, EXTERNAL_AUTH_ID,
-                FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now()
-        );
-    }
-
-    // =========================================================================
-    // User found
-    // =========================================================================
 
     @Nested
     @DisplayName("When the user exists")
@@ -80,34 +58,26 @@ class GetUserByEmailHandlerTest {
 
         @BeforeEach
         void stubFindByEmail() {
-            when(userRepository.findByEmail(EMAIL))
-                    .thenReturn(Optional.of(reconstituteActiveUser()));
+            when(readModel.findByEmail(VALID_EMAIL_STR)).thenReturn(Optional.of(RESPONSE));
         }
 
         @Test
-        @DisplayName("should return a non-null UserDetailResponse when the user exists")
-        void should_return_non_null_response_when_user_exists() {
+        @DisplayName("should return the UserDetailResponse from the read model")
+        void should_return_response_when_user_exists() {
             UserDetailResponse result = sut.handle(new GetUserByEmailQuery(VALID_EMAIL_STR));
 
-            assertThat(result).isNotNull();
+            assertThat(result).isSameAs(RESPONSE);
         }
 
         @Test
-        @DisplayName("should return a response with correctly mapped fields when the user exists")
+        @DisplayName("should return a response with the correct user ID and email")
         void should_return_response_with_correct_fields_when_user_exists() {
             UserDetailResponse result = sut.handle(new GetUserByEmailQuery(VALID_EMAIL_STR));
 
             assertThat(result.id()).isEqualTo(USER_ID);
             assertThat(result.email()).isEqualTo(VALID_EMAIL_STR);
-            assertThat(result.firstName()).isEqualTo(FIRST_NAME.value());
-            assertThat(result.lastName()).isEqualTo(LAST_NAME.value());
-            assertThat(result.status()).isEqualTo(UserStatus.ACTIVE);
         }
     }
-
-    // =========================================================================
-    // User not found
-    // =========================================================================
 
     @Nested
     @DisplayName("When the user does not exist")
@@ -115,7 +85,7 @@ class GetUserByEmailHandlerTest {
 
         @BeforeEach
         void stubFindByEmailEmpty() {
-            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+            when(readModel.findByEmail(VALID_EMAIL_STR)).thenReturn(Optional.empty());
         }
 
         @Test
@@ -126,28 +96,24 @@ class GetUserByEmailHandlerTest {
         }
     }
 
-    // =========================================================================
-    // Invalid email format — Email.of() validates before hitting the repo
-    // =========================================================================
-
     @Nested
     @DisplayName("When the email format is invalid")
     class WhenEmailFormatIsInvalid {
 
         @Test
-        @DisplayName("should throw InvalidValueObjectException when the email format is invalid")
+        @DisplayName("should throw InvalidValueObjectException before hitting the read model")
         void should_throw_invalid_value_object_exception_when_email_format_is_invalid() {
             assertThatThrownBy(() -> sut.handle(new GetUserByEmailQuery("not-a-valid-email")))
                     .isInstanceOf(InvalidValueObjectException.class);
         }
 
         @Test
-        @DisplayName("should never query the repository when the email format is invalid")
-        void should_never_query_repository_when_email_format_is_invalid() {
+        @DisplayName("should never query the read model when the email format is invalid")
+        void should_never_query_read_model_when_email_format_is_invalid() {
             try { sut.handle(new GetUserByEmailQuery("not-a-valid-email")); }
             catch (InvalidValueObjectException ignored) {}
 
-            verify(userRepository, never()).findByEmail(any());
+            verify(readModel, never()).findByEmail(any());
         }
     }
 }

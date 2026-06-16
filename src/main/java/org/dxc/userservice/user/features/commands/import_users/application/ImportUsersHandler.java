@@ -62,15 +62,14 @@ public class ImportUsersHandler implements IImportUsersHandler {
 
     @Override
     public ImportUsersResult handle(ImportUsersCommand command) {
-        log.info("Starting import of {} row(s) — requester=[{}]",
-                command.rows().size(), command.requesterId());
+        log.info("Starting import of {} row(s)", command.rows().size());
 
         List<UUID>             succeeded = new ArrayList<>();
         List<ImportRowFailure> failed    = new ArrayList<>();
 
         for (UserImportRow row : command.rows()) {
             try {
-                CreateUserCommand createCmd = toCreateUserCommand(command.requesterId(), row);
+                CreateUserCommand createCmd = toCreateUserCommand(row);
                 UUID userId = createUserHandler.handle(createCmd);
                 succeeded.add(userId);
                 log.debug("Row [{}] — user [{}] imported (id={}).",
@@ -104,7 +103,7 @@ public class ImportUsersHandler implements IImportUsersHandler {
      * That exception propagates to the per-row catch block in {@link #handle}
      * and is recorded as an {@link ImportRowFailure}.
      */
-    private CreateUserCommand toCreateUserCommand(UUID requesterId, UserImportRow row) {
+    private CreateUserCommand toCreateUserCommand(UserImportRow row) {
         LocalDate birthday;
         try {
             birthday = LocalDate.parse(row.birthday());
@@ -115,7 +114,6 @@ public class ImportUsersHandler implements IImportUsersHandler {
         }
 
         return new CreateUserCommand(
-                requesterId,
                 FirstName.of(row.firstName()),
                 LastName.of(row.lastName()),
                 Email.of(row.email()),

@@ -13,8 +13,6 @@ import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
 import org.dxc.userservice.user.features.commands.update_user.application.UpdateUserCommand;
 import org.dxc.userservice.user.features.commands.update_user.application.port.in.IUpdateUserHandler;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -50,12 +48,10 @@ public class UpdateUserController {
     @RolesAllowed("ADMIN")
     public ResponseEntity<Void> updateUser(
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateUserRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
+            @Valid @RequestBody UpdateUserRequest request) {
 
         UpdateUserCommand command = new UpdateUserCommand(
                 id,
-                UUID.fromString(jwt.getSubject()),
                 request.firstName() != null ? FirstName.of(request.firstName()) : null,
                 request.lastName() != null ? LastName.of(request.lastName()) : null,
                 request.phone() != null ? PhoneNumber.of(request.phone()) : null,

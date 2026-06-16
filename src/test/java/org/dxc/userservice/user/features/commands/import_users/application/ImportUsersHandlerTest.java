@@ -26,7 +26,6 @@ class ImportUsersHandlerTest {
     private ICreateUserHandler  createUserHandler;
     private ImportUsersHandler  sut;
 
-    private static final UUID REQUESTER_ID = UUID.fromString("aaaaaaaa-0000-0000-0000-aaaaaaaaaaaa");
     private static final UUID USER_ID_1    = UUID.fromString("11111111-0000-0000-0000-000000000000");
     private static final UUID USER_ID_2    = UUID.fromString("22222222-0000-0000-0000-000000000000");
     private static final UUID USER_ID_3    = UUID.fromString("33333333-0000-0000-0000-000000000000");
@@ -44,7 +43,7 @@ class ImportUsersHandlerTest {
     }
 
     private static ImportUsersCommand commandWith(UserImportRow... rows) {
-        return new ImportUsersCommand(REQUESTER_ID, List.of(rows));
+        return new ImportUsersCommand(List.of(rows));
     }
 
     // =========================================================================
@@ -100,19 +99,6 @@ class ImportUsersHandlerTest {
                     validRow(2, "bob@example.com")));
 
             verify(createUserHandler, times(2)).handle(any(CreateUserCommand.class));
-        }
-
-        @Test
-        @DisplayName("should build CreateUserCommand with the requester id from the command")
-        void should_forward_requester_id_to_create_user_command() {
-            @SuppressWarnings("unchecked")
-            ArgumentCaptor<CreateUserCommand> captor =
-                    ArgumentCaptor.forClass(CreateUserCommand.class);
-
-            sut.handle(commandWith(validRow(1, "alice@example.com")));
-
-            verify(createUserHandler).handle(captor.capture());
-            assertThat(captor.getValue().requesterId()).isEqualTo(REQUESTER_ID);
         }
 
         @Test
@@ -282,7 +268,7 @@ class ImportUsersHandlerTest {
         @DisplayName("should return total=0, empty succeeded and failed lists")
         void should_return_empty_result_for_empty_row_list() {
             ImportUsersResult result = sut.handle(
-                    new ImportUsersCommand(REQUESTER_ID, List.of()));
+                    new ImportUsersCommand(List.of()));
 
             assertThat(result.total()).isZero();
             assertThat(result.succeeded()).isEmpty();

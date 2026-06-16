@@ -8,8 +8,6 @@ import jakarta.annotation.security.RolesAllowed;
 import org.dxc.userservice.user.features.commands.activate_user.application.ActivateUserCommand;
 import org.dxc.userservice.user.features.commands.activate_user.application.port.in.IActivateUserHandler;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -40,11 +38,8 @@ public class ActivateUserController {
     })
     @PatchMapping("/{id}/activate")
     @RolesAllowed("ADMIN")
-    public ResponseEntity<Void> activateUser(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
-
-        handler.handle(new ActivateUserCommand(id, UUID.fromString(jwt.getSubject())));
+    public ResponseEntity<Void> activateUser(@PathVariable UUID id) {
+        handler.handle(new ActivateUserCommand(id));
         return ResponseEntity.noContent().build();
     }
 }

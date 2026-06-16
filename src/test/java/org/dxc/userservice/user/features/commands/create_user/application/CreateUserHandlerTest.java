@@ -50,7 +50,6 @@ class CreateUserHandlerTest {
     // Fixtures partagées
     // =========================================================================
 
-    private static final UUID        REQUESTER_ID  = UUID.randomUUID();
     private static final FirstName   FIRST_NAME    = FirstName.of("Fatima");
     private static final LastName    LAST_NAME     = LastName.of("Zahrae");
     private static final Email       EMAIL         = Email.of("fatima@dxc.com");
@@ -68,7 +67,6 @@ class CreateUserHandlerTest {
 
     private CreateUserCommand validCommand() {
         return new CreateUserCommand(
-                REQUESTER_ID,
                 FIRST_NAME,
                 LAST_NAME,
                 EMAIL,

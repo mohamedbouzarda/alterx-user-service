@@ -9,8 +9,6 @@ import jakarta.validation.Valid;
 import org.dxc.userservice.user.features.commands.assign_role.application.AssignRoleCommand;
 import org.dxc.userservice.user.features.commands.assign_role.application.port.in.IAssignRoleHandler;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -44,10 +42,9 @@ public class AssignRoleController {
     @RolesAllowed("ADMIN")
     public ResponseEntity<Void> assignRole(
             @PathVariable UUID id,
-            @Valid @RequestBody AssignRoleRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
+            @Valid @RequestBody AssignRoleRequest request) {
 
-        handler.handle(new AssignRoleCommand(id, request.role(), UUID.fromString(jwt.getSubject())));
+        handler.handle(new AssignRoleCommand(id, request.role()));
         return ResponseEntity.noContent().build();
     }
 }

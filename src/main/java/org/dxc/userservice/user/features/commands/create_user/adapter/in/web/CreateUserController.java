@@ -10,8 +10,6 @@ import org.dxc.userservice.user.domain.valueobjects.*;
 import org.dxc.userservice.user.features.commands.create_user.application.CreateUserCommand;
 import org.dxc.userservice.user.features.commands.create_user.application.port.in.ICreateUserHandler;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -19,15 +17,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * REST controller for the CreateUser use case.
- *
- * <p>Responsibilities:
- * <ul>
- *   <li>Deserialize and validate the HTTP request body</li>
- *   <li>Extract the requester identity from the JWT</li>
- *   <li>Map raw strings to Value Objects (triggers domain validation)</li>
- *   <li>Build and dispatch the {@link CreateUserCommand}</li>
- *   <li>Return 201 Created with a Location header pointing to the new resource</li>
- * </ul>
  *
  * <p>Only ADMINs can create users — enforced by {@code @RolesAllowed("ADMIN")}.
  */
@@ -60,13 +49,9 @@ public class CreateUserController {
     @PostMapping
     @RolesAllowed("ADMIN")
     public ResponseEntity<ResponseBody> createUser(
-            @Valid @RequestBody CreateUserRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
-
-        UUID requesterId = UUID.fromString(jwt.getSubject());
+            @Valid @RequestBody CreateUserRequest request) {
 
         CreateUserCommand command = new CreateUserCommand(
-                requesterId,
                 FirstName.of(request.firstName()),
                 LastName.of(request.lastName()),
                 Email.of(request.email()),

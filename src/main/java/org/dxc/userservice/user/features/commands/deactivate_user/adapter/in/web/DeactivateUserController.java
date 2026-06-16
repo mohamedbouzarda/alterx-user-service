@@ -8,8 +8,6 @@ import jakarta.annotation.security.RolesAllowed;
 import org.dxc.userservice.user.features.commands.deactivate_user.application.DeactivateUserCommand;
 import org.dxc.userservice.user.features.commands.deactivate_user.application.port.in.IDeactivateUserHandler;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -41,11 +39,8 @@ public class DeactivateUserController {
     })
     @PatchMapping("/{id}/deactivate")
     @RolesAllowed("ADMIN")
-    public ResponseEntity<Void> deactivateUser(
-            @PathVariable UUID id,
-            @AuthenticationPrincipal Jwt jwt) {
-
-        handler.handle(new DeactivateUserCommand(id, UUID.fromString(jwt.getSubject())));
+    public ResponseEntity<Void> deactivateUser(@PathVariable UUID id) {
+        handler.handle(new DeactivateUserCommand(id));
         return ResponseEntity.noContent().build();
     }
 }

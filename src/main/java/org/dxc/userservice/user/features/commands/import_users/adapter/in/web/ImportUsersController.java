@@ -14,8 +14,6 @@ import org.dxc.userservice.user.features.commands.import_users.application.port.
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,7 +22,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * REST controller for the ImportUsers use case.
@@ -38,8 +35,7 @@ import java.util.UUID;
  *       {@code supports(fileName)} returns {@code true} is used.
  *       Unknown formats are rejected with 400.</li>
  *   <li>Guard the row count against the configured limit.</li>
- *   <li>Build the {@link ImportUsersCommand} (parsed rows + requester id)
- *       and dispatch to {@link IImportUsersHandler}.</li>
+ *   <li>Build the {@link ImportUsersCommand} and dispatch to {@link IImportUsersHandler}.</li>
  *   <li>Return 200 OK with the {@link ImportUsersResult} body — the result
  *       always reflects the full outcome (succeeded + failed rows), so 200
  *       is appropriate even when some rows failed.</li>
@@ -84,8 +80,7 @@ public class ImportUsersController {
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RolesAllowed("ADMIN")
     public ResponseEntity<ImportUsersResult> importUsers(
-            @RequestParam("file") MultipartFile file,
-            @AuthenticationPrincipal Jwt jwt) throws IOException {
+            @RequestParam("file") MultipartFile file) throws IOException {
 
         // ── 1. File-level validation ───────────────────────────────────────────
         ImportUsersRequest request = new ImportUsersRequest(file);
@@ -112,9 +107,7 @@ public class ImportUsersController {
         }
 
         // ── 5. Dispatch ────────────────────────────────────────────────────────
-        UUID requesterId = UUID.fromString(jwt.getSubject());
-
-        ImportUsersCommand command = new ImportUsersCommand(requesterId, rows);
+        ImportUsersCommand command = new ImportUsersCommand(rows);
         ImportUsersResult  result  = handler.handle(command);
 
         return ResponseEntity.ok(result);

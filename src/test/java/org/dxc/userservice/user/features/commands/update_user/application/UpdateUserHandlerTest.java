@@ -53,7 +53,6 @@ class UpdateUserHandlerTest {
     // =========================================================================
 
     private static final UUID           USER_ID          = UUID.randomUUID();
-    private static final UUID           REQUESTER_ID     = UUID.randomUUID();
     private static final ExternalAuthId EXTERNAL_AUTH_ID =
             ExternalAuthId.of(UUID.randomUUID().toString());
 
@@ -98,7 +97,7 @@ class UpdateUserHandlerTest {
     class WhenAllFieldsAreProvided {
 
         private final UpdateUserCommand command = new UpdateUserCommand(
-                USER_ID, REQUESTER_ID,
+                USER_ID,
                 NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY
         );
 
@@ -166,7 +165,7 @@ class UpdateUserHandlerTest {
 
         // firstName = null, lastName = null → condition (firstName != null || lastName != null) is FALSE
         private final UpdateUserCommand command = new UpdateUserCommand(
-                USER_ID, REQUESTER_ID,
+                USER_ID,
                 null, null, NEW_PHONE, NEW_BIRTHDAY
         );
 
@@ -211,7 +210,7 @@ class UpdateUserHandlerTest {
 
         // lastName = null but firstName != null → condition is TRUE
         private final UpdateUserCommand command = new UpdateUserCommand(
-                USER_ID, REQUESTER_ID,
+                USER_ID,
                 NEW_FIRST_NAME, null, null, null
         );
 
@@ -255,7 +254,7 @@ class UpdateUserHandlerTest {
         }
 
         private final UpdateUserCommand command = new UpdateUserCommand(
-                USER_ID, REQUESTER_ID,
+                USER_ID,
                 NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY
         );
 

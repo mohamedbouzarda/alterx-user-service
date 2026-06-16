@@ -9,8 +9,6 @@ import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.features.commands.revoke_role.application.RevokeRoleCommand;
 import org.dxc.userservice.user.features.commands.revoke_role.application.port.in.IRevokeRoleHandler;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -43,10 +41,9 @@ public class RevokeRoleController {
     @RolesAllowed("ADMIN")
     public ResponseEntity<Void> revokeRole(
             @PathVariable UUID id,
-            @PathVariable UserRole role,
-            @AuthenticationPrincipal Jwt jwt) {
+            @PathVariable UserRole role) {
 
-        handler.handle(new RevokeRoleCommand(id, role, UUID.fromString(jwt.getSubject())));
+        handler.handle(new RevokeRoleCommand(id, role));
         return ResponseEntity.noContent().build();
     }
 }
