@@ -3,7 +3,7 @@ package org.dxc.userservice.user.features.commands.create_user.application;
 import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.shared.domain.events.IDomainEvent;
-import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.events.UserCreatedEvent;
 import org.dxc.userservice.user.domain.repository.IUserRepository;

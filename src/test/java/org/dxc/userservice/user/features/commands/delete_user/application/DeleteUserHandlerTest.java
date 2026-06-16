@@ -4,7 +4,7 @@ import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundExcepti
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.shared.domain.events.IDomainEvent;
 import org.dxc.userservice.shared.domain.exceptions.InvalidEntityStateTransitionException;
-import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.domain.repository.IUserRepository;

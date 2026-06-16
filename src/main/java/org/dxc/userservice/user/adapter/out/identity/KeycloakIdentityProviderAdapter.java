@@ -14,6 +14,7 @@ import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

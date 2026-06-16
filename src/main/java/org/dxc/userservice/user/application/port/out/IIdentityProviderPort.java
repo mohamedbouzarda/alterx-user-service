@@ -1,4 +1,4 @@
-package org.dxc.userservice.user.adapter.out.identity;
+package org.dxc.userservice.user.application.port.out;
 
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.valueobjects.Email;
@@ -9,9 +9,9 @@ import org.dxc.userservice.user.domain.valueobjects.LastName;
 /**
  * Output port — contract for identity provider operations.
  *
- * <p>The application layer depends on this interface, never on the
- * concrete implementation. Swapping the identity provider means
- * providing a new implementation — zero changes to handlers or domain.
+ * <p>Belongs to the application layer: handlers depend on this interface,
+ * never on the concrete adapter. Swapping the identity provider means
+ * providing a new adapter implementation — zero changes to handlers or domain.
  */
 public interface IIdentityProviderPort {
 
@@ -28,7 +28,8 @@ public interface IIdentityProviderPort {
     /**
      * Sends a Keycloak "execute actions" email containing links for
      * {@code VERIFY_EMAIL} and {@code UPDATE_PASSWORD}.
-     * Called by {@code SendAccountSetupEmailHandler} after {@code UserCreatedEvent}.
+     * Called by {@code SendAccountSetupEmailHandler} after {@code UserCreatedEvent}
+     * or {@code PasswordResetRequestedEvent}.
      */
     void sendAccountSetupEmail(ExternalAuthId externalAuthId);
 

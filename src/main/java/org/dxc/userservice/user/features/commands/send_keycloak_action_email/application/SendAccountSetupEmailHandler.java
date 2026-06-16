@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.commands.send_keycloak_action_email.application;
 
-import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.features.commands.send_keycloak_action_email.application.port.in.ISendAccountSetupEmailHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

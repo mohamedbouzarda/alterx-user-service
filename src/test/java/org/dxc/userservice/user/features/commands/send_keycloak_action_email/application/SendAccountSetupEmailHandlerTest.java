@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.commands.send_keycloak_action_email.application;
 
-import org.dxc.userservice.user.adapter.out.identity.IIdentityProviderPort;
+import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
