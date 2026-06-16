@@ -1,4 +1,4 @@
-package org.dxc.userservice.shared.adapter.out.persistence.jpa.transactions;
+package org.dxc.userservice.shared.infrastructure.transaction;
 
 import org.aopalliance.intercept.MethodInterceptor;
 import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
