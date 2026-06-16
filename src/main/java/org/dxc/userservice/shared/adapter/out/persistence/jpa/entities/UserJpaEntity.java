@@ -34,9 +34,6 @@ import java.util.UUID;
  * carry no additional metadata. EAGER loading is intentional — the User aggregate
  * always needs its roles for business rule evaluation.
  *
- * <h3>externalAuthId — nullable at INSERT</h3>
- * <p>Set to null when the user row is first saved, then updated in the same
- * transaction immediately after the identity provider call succeeds.
  */
 @Entity
 @Table(
@@ -62,11 +59,7 @@ public class UserJpaEntity extends BaseJpaEntity {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    /**
-     * Subject UUID assigned by the external identity provider.
-     * Nullable at INSERT — populated in the same transaction after IdP call succeeds.
-     */
-    @Column(name = "external_auth_id", unique = true)
+    @Column(name = "external_auth_id", nullable = false, unique = true)
     private String externalAuthId;
 
     @Column(name = "first_name", nullable = false,
