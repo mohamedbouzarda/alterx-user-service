@@ -14,6 +14,8 @@ import java.util.UUID;
  * @param id           unique event ID — used as the outbox row PK (idempotency)
  * @param eventType    simple class name of the Integration Event
  *                     (e.g. {@code "UserCreatedIntegrationEvent"})
+ * @param topic        Kafka topic name set at write time — eliminates the need for
+ *                     a second event-type switch in the polling publisher
  * @param aggregateId  ID of the Aggregate Root that raised the event — typed
  *                     as {@code Object} to stay agnostic of the concrete ID type
  * @param payload      JSON-serialized Integration Event payload
@@ -22,6 +24,7 @@ import java.util.UUID;
 public record OutboxEvent(
         UUID id,
         String eventType,
+        String topic,
         Object aggregateId,
         String payload,
         Instant occurredOn

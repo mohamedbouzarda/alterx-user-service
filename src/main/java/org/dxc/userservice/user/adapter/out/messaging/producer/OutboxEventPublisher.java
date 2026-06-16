@@ -10,6 +10,7 @@ import org.dxc.userservice.user.adapter.out.messaging.integration.mapper.DomainE
 import org.dxc.userservice.user.domain.events.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -25,16 +26,19 @@ import java.util.List;
  *
  * <p>For each domain event:
  * <ol>
- *   <li>Maps it to the corresponding Integration Event (primitives only)</li>
- *   <li>Serializes it to JSON via Jackson</li>
- *   <li>Writes an {@link OutboxEvent} row to the DB via {@link IOutboxRepository}</li>
+ *   <li>Resolves the Integration Event payload AND its Kafka topic in one switch</li>
+ *   <li>Serializes the payload to JSON via Jackson</li>
+ *   <li>Writes an {@link OutboxEvent} row (including the topic) to the DB via
+ *       {@link IOutboxRepository}</li>
  * </ol>
  *
- * <p>All of this happens inside the same transaction as the business operation
- * (managed by {@code TransactionalDecoratorProcessor}). If the transaction
- * rolls back, the outbox row rolls back too — no phantom events.
+ * <p>All of this happens inside the same transaction as the business operation.
+ * If the transaction rolls back, the outbox row rolls back too — no phantom events.
  *
  * <p>The actual Kafka send is done later by {@link KafkaOutboxPublisher} (scheduled).
+ * Storing the topic in the outbox row means {@code KafkaOutboxPublisher} needs no
+ * event-type switch of its own — adding a new event type only requires updating the
+ * {@link #mapEvent(IDomainEvent)} switch here.
  */
 @Component
 public class OutboxEventPublisher implements IEventPublisher {
@@ -44,6 +48,30 @@ public class OutboxEventPublisher implements IEventPublisher {
     private final IOutboxRepository outboxRepository;
     private final DomainEventToIntegrationEventMapper mapper;
     private final ObjectMapper objectMapper;
+
+    @Value("${kafka.topics.user-created}")
+    private String userCreatedTopic;
+
+    @Value("${kafka.topics.user-updated}")
+    private String userUpdatedTopic;
+
+    @Value("${kafka.topics.user-activated}")
+    private String userActivatedTopic;
+
+    @Value("${kafka.topics.user-deactivated}")
+    private String userDeactivatedTopic;
+
+    @Value("${kafka.topics.user-deleted}")
+    private String userDeletedTopic;
+
+    @Value("${kafka.topics.role-assigned}")
+    private String roleAssignedTopic;
+
+    @Value("${kafka.topics.role-revoked}")
+    private String roleRevokedTopic;
+
+    @Value("${kafka.topics.password-reset-requested}")
+    private String passwordResetRequestedTopic;
 
     public OutboxEventPublisher(IOutboxRepository outboxRepository,
                                 DomainEventToIntegrationEventMapper mapper,
@@ -59,19 +87,19 @@ public class OutboxEventPublisher implements IEventPublisher {
     }
 
     private void publish(IDomainEvent event) {
-        try {
-            Object integrationEvent = toIntegrationEvent(event);
-            if (integrationEvent == null) {
-                log.warn("No integration event mapping found for domain event: {}",
-                        event.getClass().getSimpleName());
-                return;
-            }
+        MappedEvent mapped = mapEvent(event);
+        if (mapped == null) {
+            log.warn("No mapping found for domain event: {}", event.getClass().getSimpleName());
+            return;
+        }
 
-            String payload = objectMapper.writeValueAsString(integrationEvent);
+        try {
+            String payload = objectMapper.writeValueAsString(mapped.payload());
 
             outboxRepository.save(new OutboxEvent(
                     event.getEventId(),
-                    integrationEvent.getClass().getSimpleName(),
+                    mapped.payload().getClass().getSimpleName(),
+                    mapped.topic(),
                     event.getAggregateRootId(),
                     payload,
                     event.getOccurredOn()
@@ -85,20 +113,23 @@ public class OutboxEventPublisher implements IEventPublisher {
     }
 
     /**
-     * Routes each domain event to its corresponding mapper method.
-     * Returns {@code null} for unknown event types (logged as warning).
+     * Single source of truth for event routing: maps each domain event to its
+     * integration event payload AND its Kafka topic. Adding a new event type
+     * requires only one new case here — no other class needs updating.
      */
-    private Object toIntegrationEvent(IDomainEvent event) {
+    private MappedEvent mapEvent(IDomainEvent event) {
         return switch (event) {
-            case UserCreatedEvent e              -> mapper.toIntegration(e);
-            case UserUpdatedEvent e              -> mapper.toIntegration(e);
-            case UserActivatedEvent e            -> mapper.toIntegration(e);
-            case UserDeactivatedEvent e          -> mapper.toIntegration(e);
-            case UserDeletedEvent e              -> mapper.toIntegration(e);
-            case RoleAssignedEvent e             -> mapper.toIntegration(e);
-            case RoleRevokedEvent e              -> mapper.toIntegration(e);
-            case PasswordResetRequestedEvent e   -> mapper.toIntegration(e);
-            default                              -> null;
+            case UserCreatedEvent e            -> new MappedEvent(mapper.toIntegration(e), userCreatedTopic);
+            case UserUpdatedEvent e            -> new MappedEvent(mapper.toIntegration(e), userUpdatedTopic);
+            case UserActivatedEvent e          -> new MappedEvent(mapper.toIntegration(e), userActivatedTopic);
+            case UserDeactivatedEvent e        -> new MappedEvent(mapper.toIntegration(e), userDeactivatedTopic);
+            case UserDeletedEvent e            -> new MappedEvent(mapper.toIntegration(e), userDeletedTopic);
+            case RoleAssignedEvent e           -> new MappedEvent(mapper.toIntegration(e), roleAssignedTopic);
+            case RoleRevokedEvent e            -> new MappedEvent(mapper.toIntegration(e), roleRevokedTopic);
+            case PasswordResetRequestedEvent e -> new MappedEvent(mapper.toIntegration(e), passwordResetRequestedTopic);
+            default                            -> null;
         };
     }
+
+    private record MappedEvent(Object payload, String topic) {}
 }

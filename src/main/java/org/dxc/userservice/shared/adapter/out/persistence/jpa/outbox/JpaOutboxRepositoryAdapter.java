@@ -34,6 +34,7 @@ public class JpaOutboxRepositoryAdapter implements IOutboxRepository {
         jpaRepository.save(OutboxJpaEntity.builder()
                 .id(event.id())
                 .eventType(event.eventType())
+                .topic(event.topic())
                 .aggregateId(event.aggregateId().toString())
                 .payload(event.payload())
                 .occurredOn(event.occurredOn())
@@ -49,6 +50,7 @@ public class JpaOutboxRepositoryAdapter implements IOutboxRepository {
                 .map(e -> new OutboxEvent(
                         e.getId(),
                         e.getEventType(),
+                        e.getTopic(),
                         e.getAggregateId(),
                         e.getPayload(),
                         e.getOccurredOn()))

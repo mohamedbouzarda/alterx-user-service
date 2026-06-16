@@ -27,6 +27,10 @@ import java.util.List;
  * <h3>Batch size</h3>
  * <p>Processes up to {@code outbox.batch-size} events per run (default: 50).
  * Keeps latency low and prevents memory pressure on large backlogs.
+ *
+ * <h3>No event-type switch</h3>
+ * <p>The Kafka topic is stored in the outbox row by {@link OutboxEventPublisher}.
+ * This class reads it directly — no event-type routing logic needed here.
  */
 @Component
 public class KafkaOutboxPublisher {
@@ -35,30 +39,6 @@ public class KafkaOutboxPublisher {
 
     private final IOutboxRepository outboxRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
-
-    @Value("${kafka.topics.user-created}")
-    private String userCreatedTopic;
-
-    @Value("${kafka.topics.user-updated}")
-    private String userUpdatedTopic;
-
-    @Value("${kafka.topics.user-activated}")
-    private String userActivatedTopic;
-
-    @Value("${kafka.topics.user-deactivated}")
-    private String userDeactivatedTopic;
-
-    @Value("${kafka.topics.user-deleted}")
-    private String userDeletedTopic;
-
-    @Value("${kafka.topics.role-assigned}")
-    private String roleAssignedTopic;
-
-    @Value("${kafka.topics.role-revoked}")
-    private String roleRevokedTopic;
-
-    @Value("${kafka.topics.password-reset-requested}")
-    private String passwordResetRequestedTopic;
 
     @Value("${outbox.batch-size:50}")
     private int batchSize;
@@ -79,9 +59,9 @@ public class KafkaOutboxPublisher {
 
         for (OutboxEvent event : pending) {
             try {
-                String topic = resolveTopic(event.eventType());
-                if (topic == null) {
-                    log.warn("No topic mapping for event type: {}", event.eventType());
+                String topic = event.topic();
+                if (topic == null || topic.isBlank()) {
+                    log.warn("Outbox event [{}] has no topic — skipping", event.id());
                     continue;
                 }
 
@@ -102,19 +82,5 @@ public class KafkaOutboxPublisher {
                         event.id(), e.getMessage(), e);
             }
         }
-    }
-
-    private String resolveTopic(String eventType) {
-        return switch (eventType) {
-            case "UserCreatedIntegrationEvent"              -> userCreatedTopic;
-            case "UserUpdatedIntegrationEvent"              -> userUpdatedTopic;
-            case "UserActivatedIntegrationEvent"            -> userActivatedTopic;
-            case "UserDeactivatedIntegrationEvent"          -> userDeactivatedTopic;
-            case "UserDeletedIntegrationEvent"              -> userDeletedTopic;
-            case "RoleAssignedIntegrationEvent"             -> roleAssignedTopic;
-            case "RoleRevokedIntegrationEvent"              -> roleRevokedTopic;
-            case "PasswordResetRequestedIntegrationEvent"   -> passwordResetRequestedTopic;
-            default                                         -> null;
-        };
     }
 }

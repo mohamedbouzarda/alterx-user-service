@@ -35,6 +35,9 @@ public class OutboxJpaEntity {
     @Column(name = "event_type", nullable = false, length = 255)
     private String eventType;
 
+    @Column(name = "topic", nullable = false, length = 255)
+    private String topic;
+
     @Column(name = "aggregate_id", nullable = false, length = 255)
     private String aggregateId;
 

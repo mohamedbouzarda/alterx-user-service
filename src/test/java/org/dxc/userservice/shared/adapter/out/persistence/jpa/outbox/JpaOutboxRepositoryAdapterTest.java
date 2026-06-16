@@ -27,6 +27,7 @@ class JpaOutboxRepositoryAdapterTest extends AbstractJpaIntegrationTest {
         return new OutboxEvent(
                 UUID.randomUUID(),
                 eventType,
+                "user-events-test",
                 UUID.randomUUID(),
                 "{\"key\":\"value\"}",
                 occurredOn
@@ -59,6 +60,7 @@ class JpaOutboxRepositoryAdapterTest extends AbstractJpaIntegrationTest {
         OutboxEvent event = new OutboxEvent(
                 UUID.randomUUID(),
                 "UserActivatedIntegrationEvent",
+                "user-events-test",
                 aggregateId,
                 "{\"userId\":\"" + aggregateId + "\"}",
                 Instant.now()
