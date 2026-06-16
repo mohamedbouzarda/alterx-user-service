@@ -1,8 +1,8 @@
 package org.dxc.userservice.user.features.commands.import_users.application;
 
 import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
-import org.dxc.userservice.user.features.commands.create_user.application.CreateUserCommand;
-import org.dxc.userservice.user.features.commands.create_user.application.port.in.ICreateUserHandler;
+import org.dxc.userservice.user.domain.valueobjects.Email;
+import org.dxc.userservice.user.features.commands.import_users.application.port.out.IUserCreationPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -19,21 +19,17 @@ import static org.mockito.Mockito.*;
 @DisplayName("ImportUsersHandler")
 class ImportUsersHandlerTest {
 
-    // =========================================================================
-    // Collaborators & SUT
-    // =========================================================================
+    private IUserCreationPort userCreationPort;
+    private ImportUsersHandler sut;
 
-    private ICreateUserHandler  createUserHandler;
-    private ImportUsersHandler  sut;
-
-    private static final UUID USER_ID_1    = UUID.fromString("11111111-0000-0000-0000-000000000000");
-    private static final UUID USER_ID_2    = UUID.fromString("22222222-0000-0000-0000-000000000000");
-    private static final UUID USER_ID_3    = UUID.fromString("33333333-0000-0000-0000-000000000000");
+    private static final UUID USER_ID_1 = UUID.fromString("11111111-0000-0000-0000-000000000000");
+    private static final UUID USER_ID_2 = UUID.fromString("22222222-0000-0000-0000-000000000000");
+    private static final UUID USER_ID_3 = UUID.fromString("33333333-0000-0000-0000-000000000000");
 
     @BeforeEach
     void setUp() {
-        createUserHandler = mock(ICreateUserHandler.class);
-        sut = new ImportUsersHandler(createUserHandler);
+        userCreationPort = mock(IUserCreationPort.class);
+        sut = new ImportUsersHandler(userCreationPort);
     }
 
     // ── Fixtures ──────────────────────────────────────────────────────────────
@@ -55,8 +51,8 @@ class ImportUsersHandlerTest {
     class WhenAllRowsSucceed {
 
         @BeforeEach
-        void stubHandler() {
-            when(createUserHandler.handle(any()))
+        void stubPort() {
+            when(userCreationPort.createUser(any(), any(), any(), any(), any()))
                     .thenReturn(USER_ID_1)
                     .thenReturn(USER_ID_2);
         }
@@ -92,26 +88,25 @@ class ImportUsersHandlerTest {
         }
 
         @Test
-        @DisplayName("should call createUserHandler once per row")
-        void should_call_create_user_handler_once_per_row() {
+        @DisplayName("should call userCreationPort once per row")
+        void should_call_creation_port_once_per_row() {
             sut.handle(commandWith(
                     validRow(1, "alice@example.com"),
                     validRow(2, "bob@example.com")));
 
-            verify(createUserHandler, times(2)).handle(any(CreateUserCommand.class));
+            verify(userCreationPort, times(2)).createUser(any(), any(), any(), any(), any());
         }
 
         @Test
-        @DisplayName("should build CreateUserCommand with the email from the row")
-        void should_forward_email_to_create_user_command() {
+        @DisplayName("should forward the email from the row to the creation port")
+        void should_forward_email_to_creation_port() {
             @SuppressWarnings("unchecked")
-            ArgumentCaptor<CreateUserCommand> captor =
-                    ArgumentCaptor.forClass(CreateUserCommand.class);
+            ArgumentCaptor<Email> emailCaptor = ArgumentCaptor.forClass(Email.class);
 
             sut.handle(commandWith(validRow(1, "alice@example.com")));
 
-            verify(createUserHandler).handle(captor.capture());
-            assertThat(captor.getValue().email().value()).isEqualTo("alice@example.com");
+            verify(userCreationPort).createUser(any(), any(), emailCaptor.capture(), any(), any());
+            assertThat(emailCaptor.getValue().value()).isEqualTo("alice@example.com");
         }
     }
 
@@ -124,8 +119,8 @@ class ImportUsersHandlerTest {
     class WhenSomeRowsFail {
 
         @BeforeEach
-        void stubHandler() {
-            when(createUserHandler.handle(any()))
+        void stubPort() {
+            when(userCreationPort.createUser(any(), any(), any(), any(), any()))
                     .thenReturn(USER_ID_1)
                     .thenThrow(new DuplicateResourceException("User", "bob@example.com"))
                     .thenReturn(USER_ID_3);
@@ -166,14 +161,14 @@ class ImportUsersHandlerTest {
         }
 
         @Test
-        @DisplayName("should still call createUserHandler for every row even after a failure")
-        void should_call_handler_for_every_row_even_after_failure() {
+        @DisplayName("should still call userCreationPort for every row even after a failure")
+        void should_call_port_for_every_row_even_after_failure() {
             sut.handle(commandWith(
                     validRow(1, "alice@example.com"),
                     validRow(2, "bob@example.com"),
                     validRow(3, "charlie@example.com")));
 
-            verify(createUserHandler, times(3)).handle(any());
+            verify(userCreationPort, times(3)).createUser(any(), any(), any(), any(), any());
         }
     }
 
@@ -187,7 +182,7 @@ class ImportUsersHandlerTest {
 
         @BeforeEach
         void stubAllFail() {
-            when(createUserHandler.handle(any()))
+            when(userCreationPort.createUser(any(), any(), any(), any(), any()))
                     .thenThrow(new RuntimeException("IdP unavailable"));
         }
 
@@ -223,7 +218,7 @@ class ImportUsersHandlerTest {
     }
 
     // =========================================================================
-    // Domain validation failure — VO construction throws before handler call
+    // Domain validation failure — VO construction throws before port call
     // =========================================================================
 
     @Nested
@@ -231,7 +226,7 @@ class ImportUsersHandlerTest {
     class WhenRowHasInvalidDomainData {
 
         @Test
-        @DisplayName("invalid birthday format → recorded as failure, handler never called")
+        @DisplayName("invalid birthday format → recorded as failure, port never called")
         void should_record_failure_when_birthday_is_invalid() {
             UserImportRow badRow = new UserImportRow(
                     1, "Alice", "Durand", "alice@example.com", "+33612345678", "not-a-date");
@@ -240,11 +235,11 @@ class ImportUsersHandlerTest {
 
             assertThat(result.failed()).hasSize(1);
             assertThat(result.failed().get(0).rowIndex()).isEqualTo(1);
-            verify(createUserHandler, never()).handle(any());
+            verify(userCreationPort, never()).createUser(any(), any(), any(), any(), any());
         }
 
         @Test
-        @DisplayName("invalid email format → recorded as failure, handler never called")
+        @DisplayName("invalid email format → recorded as failure, port never called")
         void should_record_failure_when_email_is_invalid() {
             UserImportRow badRow = new UserImportRow(
                     1, "Alice", "Durand", "not-an-email", "+33612345678", "1990-05-15");
@@ -252,7 +247,7 @@ class ImportUsersHandlerTest {
             ImportUsersResult result = sut.handle(commandWith(badRow));
 
             assertThat(result.failed()).hasSize(1);
-            verify(createUserHandler, never()).handle(any());
+            verify(userCreationPort, never()).createUser(any(), any(), any(), any(), any());
         }
     }
 
@@ -267,13 +262,12 @@ class ImportUsersHandlerTest {
         @Test
         @DisplayName("should return total=0, empty succeeded and failed lists")
         void should_return_empty_result_for_empty_row_list() {
-            ImportUsersResult result = sut.handle(
-                    new ImportUsersCommand(List.of()));
+            ImportUsersResult result = sut.handle(new ImportUsersCommand(List.of()));
 
             assertThat(result.total()).isZero();
             assertThat(result.succeeded()).isEmpty();
             assertThat(result.failed()).isEmpty();
-            verifyNoInteractions(createUserHandler);
+            verifyNoInteractions(userCreationPort);
         }
     }
 }

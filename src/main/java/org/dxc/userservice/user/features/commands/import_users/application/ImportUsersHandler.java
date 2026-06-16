@@ -6,9 +6,8 @@ import org.dxc.userservice.user.domain.valueobjects.Email;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
-import org.dxc.userservice.user.features.commands.create_user.application.CreateUserCommand;
-import org.dxc.userservice.user.features.commands.create_user.application.port.in.ICreateUserHandler;
 import org.dxc.userservice.user.features.commands.import_users.application.port.in.IImportUsersHandler;
+import org.dxc.userservice.user.features.commands.import_users.application.port.out.IUserCreationPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,41 +22,32 @@ import java.util.UUID;
  *
  * <h3>Orchestration</h3>
  * <ol>
- *   <li>Iterate over {@link ImportUsersCommand#rows()} — one {@link UserImportRow}
- *       per user to create.</li>
- *   <li>For each row, build Value Objects (domain validation fires here) and
- *       delegate to {@link ICreateUserHandler#handle(CreateUserCommand)}.
- *       {@code ICreateUserHandler} handles everything: Keycloak account creation,
- *       aggregate persistence, Outbox event publishing, and account-setup email.
- *       {@link org.dxc.userservice.user.domain.events.UserCreatedEvent} is published
- *       per user — no new event type is needed.</li>
- *   <li>Catch any exception per row, record an {@link ImportRowFailure}, and
- *       continue — best-effort, non-aborting.</li>
+ *   <li>Iterate over {@link ImportUsersCommand#rows()} — one {@link UserImportRow} per user.</li>
+ *   <li>Parse and validate each row into domain Value Objects.</li>
+ *   <li>Delegate to {@link IUserCreationPort#createUser} — implemented by
+ *       {@code UserCreationAdapter} which runs each creation in its own transaction.</li>
+ *   <li>Catch any exception per row, record an {@link ImportRowFailure}, and continue
+ *       — best-effort, non-aborting.</li>
  *   <li>Return an {@link ImportUsersResult} with total / succeeded / failed counts.</li>
  * </ol>
  *
  * <h3>Transaction isolation</h3>
- * <p>This class implements {@link IImportUsersHandler} which extends
- * {@code INonTransactionalCommandHandler} — no outer transaction.
- * Each {@code createUserHandler.handle()} call creates and commits its own
- * independent transaction (REQUIRED propagation, no parent transaction exists).
- * A failure on row N rolls back only row N; no other row is affected.
+ * <p>This handler is non-transactional (implements {@code INonTransactionalCommandHandler}).
+ * Each {@code userCreationPort.createUser()} call is wrapped in its own {@code @Transactional}
+ * boundary inside {@code UserCreationAdapter}. A failure on row N rolls back only row N.
  *
  * <h3>No Spring annotations</h3>
- * <p>No {@code @Service}, no {@code @Transactional}.
- * Registered as a Spring bean by {@code ApplicationLayerScannerConfig} (found via
- * {@code INonTransactionalCommandHandler}).
- * Left unwrapped by {@code TransactionalDecoratorProcessor} because it does not
- * implement {@code IReturnCommandHandler} or {@code IVoidCommandHandler}.
+ * <p>Registered as a bean by {@code ApplicationLayerScannerConfig} via
+ * {@code INonTransactionalCommandHandler}. Not wrapped by {@code TransactionalDecoratorProcessor}.
  */
 public class ImportUsersHandler implements IImportUsersHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ImportUsersHandler.class);
 
-    private final ICreateUserHandler createUserHandler;
+    private final IUserCreationPort userCreationPort;
 
-    public ImportUsersHandler(ICreateUserHandler createUserHandler) {
-        this.createUserHandler = createUserHandler;
+    public ImportUsersHandler(IUserCreationPort userCreationPort) {
+        this.userCreationPort = userCreationPort;
     }
 
     @Override
@@ -69,8 +59,7 @@ public class ImportUsersHandler implements IImportUsersHandler {
 
         for (UserImportRow row : command.rows()) {
             try {
-                CreateUserCommand createCmd = toCreateUserCommand(row);
-                UUID userId = createUserHandler.handle(createCmd);
+                UUID userId = createUserFromRow(row);
                 succeeded.add(userId);
                 log.debug("Row [{}] — user [{}] imported (id={}).",
                         row.rowIndex(), row.email(), userId);
@@ -95,15 +84,7 @@ public class ImportUsersHandler implements IImportUsersHandler {
 
     // ── private helpers ───────────────────────────────────────────────────────
 
-    /**
-     * Converts a raw {@link UserImportRow} into a {@link CreateUserCommand}.
-     *
-     * <p>Value Object factory methods throw {@link InvalidValueObjectException}
-     * (a {@code RuntimeException}) if any field violates a domain invariant.
-     * That exception propagates to the per-row catch block in {@link #handle}
-     * and is recorded as an {@link ImportRowFailure}.
-     */
-    private CreateUserCommand toCreateUserCommand(UserImportRow row) {
+    private UUID createUserFromRow(UserImportRow row) {
         LocalDate birthday;
         try {
             birthday = LocalDate.parse(row.birthday());
@@ -113,7 +94,7 @@ public class ImportUsersHandler implements IImportUsersHandler {
                     "\" — expected yyyy-MM-dd.");
         }
 
-        return new CreateUserCommand(
+        return userCreationPort.createUser(
                 FirstName.of(row.firstName()),
                 LastName.of(row.lastName()),
                 Email.of(row.email()),
