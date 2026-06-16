@@ -10,7 +10,6 @@ import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
-import org.keycloak.representations.idm.CredentialRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.slf4j.Logger;
@@ -106,13 +105,6 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
     }
 
     @Override
-    public void resetPassword(ExternalAuthId externalAuthId, String temporaryPassword) {
-        realm().users().get(externalAuthId.value())
-                .resetPassword(buildCredential(temporaryPassword));
-        log.info("Password reset for user [{}]", externalAuthId.value());
-    }
-
-    @Override
     public void deleteUser(ExternalAuthId externalAuthId) {
         realm().users().get(externalAuthId.value()).remove();
         log.info("User [{}] deleted from identity provider", externalAuthId.value());
@@ -137,11 +129,4 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         return roleRep;
     }
 
-    private CredentialRepresentation buildCredential(String temporaryPassword) {
-        CredentialRepresentation credential = new CredentialRepresentation();
-        credential.setType(CredentialRepresentation.PASSWORD);
-        credential.setValue(temporaryPassword);
-        credential.setTemporary(true);
-        return credential;
-    }
 }

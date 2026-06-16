@@ -88,6 +88,7 @@ public final class User extends AggregateRoot<UUID> {
 
         raiseDomainEvents(new UserCreatedEvent(
                 this.id,
+                this.externalAuthId,
                 this.firstName,
                 this.lastName,
                 this.email,

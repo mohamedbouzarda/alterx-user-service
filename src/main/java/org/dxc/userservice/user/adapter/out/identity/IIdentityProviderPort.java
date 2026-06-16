@@ -26,11 +26,9 @@ public interface IIdentityProviderPort {
     ExternalAuthId createUser(FirstName firstName, LastName lastName, Email email);
 
     /**
-     * Sends a Keycloak "execute actions" email to the user containing links
-     * to complete {@code VERIFY_EMAIL} and {@code UPDATE_PASSWORD} flows.
-     * Must be called after {@link #createUser} once the user is persisted.
-     *
-     * @param externalAuthId the IdP subject UUID
+     * Sends a Keycloak "execute actions" email containing links for
+     * {@code VERIFY_EMAIL} and {@code UPDATE_PASSWORD}.
+     * Called by {@code SendAccountSetupEmailHandler} after {@code UserCreatedEvent}.
      */
     void sendAccountSetupEmail(ExternalAuthId externalAuthId);
 
@@ -45,19 +43,7 @@ public interface IIdentityProviderPort {
     void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName);
 
     /**
-     * Resets the user's password to a new temporary one.
-     * The identity provider forces the user to change it on next login.
-     *
-     * @param externalAuthId    the IdP subject UUID
-     * @param temporaryPassword the new temporary password
-     */
-    void resetPassword(ExternalAuthId externalAuthId, String temporaryPassword);
-
-    /**
      * Permanently deletes the user account from the identity provider.
-     * Called by DeleteUserHandler after soft-deleting in the DB.
-     *
-     * @param externalAuthId the IdP subject UUID
      */
     void deleteUser(ExternalAuthId externalAuthId);
 }

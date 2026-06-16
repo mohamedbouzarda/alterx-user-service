@@ -57,6 +57,9 @@ public class KafkaOutboxPublisher {
     @Value("${kafka.topics.role-revoked}")
     private String roleRevokedTopic;
 
+    @Value("${kafka.topics.password-reset-requested}")
+    private String passwordResetRequestedTopic;
+
     @Value("${outbox.batch-size:50}")
     private int batchSize;
 
@@ -103,14 +106,15 @@ public class KafkaOutboxPublisher {
 
     private String resolveTopic(String eventType) {
         return switch (eventType) {
-            case "UserCreatedIntegrationEvent" -> userCreatedTopic;
-            case "UserUpdatedIntegrationEvent" -> userUpdatedTopic;
-            case "UserActivatedIntegrationEvent" -> userActivatedTopic;
-            case "UserDeactivatedIntegrationEvent" -> userDeactivatedTopic;
-            case "UserDeletedIntegrationEvent" -> userDeletedTopic;
-            case "RoleAssignedIntegrationEvent" -> roleAssignedTopic;
-            case "RoleRevokedIntegrationEvent" -> roleRevokedTopic;
-            default -> null;
+            case "UserCreatedIntegrationEvent"              -> userCreatedTopic;
+            case "UserUpdatedIntegrationEvent"              -> userUpdatedTopic;
+            case "UserActivatedIntegrationEvent"            -> userActivatedTopic;
+            case "UserDeactivatedIntegrationEvent"          -> userDeactivatedTopic;
+            case "UserDeletedIntegrationEvent"              -> userDeletedTopic;
+            case "RoleAssignedIntegrationEvent"             -> roleAssignedTopic;
+            case "RoleRevokedIntegrationEvent"              -> roleRevokedTopic;
+            case "PasswordResetRequestedIntegrationEvent"   -> passwordResetRequestedTopic;
+            default                                         -> null;
         };
     }
 }

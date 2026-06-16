@@ -6,17 +6,19 @@ import java.util.UUID;
 
 /**
  * Integration Event published to Kafka when a new User is created.
- * Consumed by: Notification Service (welcome email), Audit Service.
+ * Consumed by: user-service (send_account_setup_email), Notification Service, Audit Service.
  *
  * <p>Only primitives and standard Java types — no Value Objects, no domain enums.
- * This guarantees consumers can deserialize without depending on the User Service domain.
+ * externalAuthId is included so the email consumer can call Keycloak directly
+ * without an extra DB lookup.
  */
 public record UserCreatedIntegrationEvent(
-        UUID    userId,
-        String  firstName,
-        String  lastName,
-        String  email,
-        String  phone,
+        UUID      userId,
+        String    externalAuthId,
+        String    firstName,
+        String    lastName,
+        String    email,
+        String    phone,
         LocalDate birthday,
-        Instant occurredOn
+        Instant   occurredOn
 ) {}

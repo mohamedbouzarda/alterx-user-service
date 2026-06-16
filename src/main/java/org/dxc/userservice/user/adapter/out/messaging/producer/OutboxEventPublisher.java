@@ -90,14 +90,15 @@ public class OutboxEventPublisher implements IEventPublisher {
      */
     private Object toIntegrationEvent(IDomainEvent event) {
         return switch (event) {
-            case UserCreatedEvent e -> mapper.toIntegration(e);
-            case UserUpdatedEvent e -> mapper.toIntegration(e);
-            case UserActivatedEvent e -> mapper.toIntegration(e);
-            case UserDeactivatedEvent e -> mapper.toIntegration(e);
-            case UserDeletedEvent e -> mapper.toIntegration(e);
-            case RoleAssignedEvent e -> mapper.toIntegration(e);
-            case RoleRevokedEvent e -> mapper.toIntegration(e);
-            default -> null;
+            case UserCreatedEvent e              -> mapper.toIntegration(e);
+            case UserUpdatedEvent e              -> mapper.toIntegration(e);
+            case UserActivatedEvent e            -> mapper.toIntegration(e);
+            case UserDeactivatedEvent e          -> mapper.toIntegration(e);
+            case UserDeletedEvent e              -> mapper.toIntegration(e);
+            case RoleAssignedEvent e             -> mapper.toIntegration(e);
+            case RoleRevokedEvent e              -> mapper.toIntegration(e);
+            case PasswordResetRequestedEvent e   -> mapper.toIntegration(e);
+            default                              -> null;
         };
     }
 }

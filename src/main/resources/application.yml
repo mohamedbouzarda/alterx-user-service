@@ -149,6 +149,7 @@ kafka:
     role-assigned: user.role.assigned
     role-revoked: user.role.revoked
     user-deleted: user.deleted
+    password-reset-requested: user.password-reset-requested
 
 outbox:
   batch-size: 50

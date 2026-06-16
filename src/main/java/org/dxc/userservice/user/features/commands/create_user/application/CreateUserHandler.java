@@ -22,10 +22,12 @@ import java.util.UUID;
  *       {@code VERIFY_EMAIL} and {@code UPDATE_PASSWORD} are set automatically</li>
  *   <li>Build the User aggregate via Step Builder, passing the ExternalAuthId directly</li>
  *   <li>Persist the fully-formed aggregate in a single save</li>
- *   <li>Publish domain events to the Outbox</li>
- *   <li>Send the account setup email (best-effort) — if the email fails, a warning is logged
- *       but user creation still succeeds</li>
+ *   <li>Publish {@link org.dxc.userservice.user.domain.events.UserCreatedEvent} to the Outbox</li>
  * </ol>
+ *
+ * <p>Account setup email is no longer sent here — {@code UserCreatedEvent} flows through
+ * Outbox → Kafka → {@code UserLifecycleKafkaConsumer} → {@code SendAccountSetupEmailHandler}.
+ * Creation is responsible for creating only.
  *
  * <h3>No Spring annotations</h3>
  * <p>No {@code @Service}, no {@code @Transactional} — registered as a bean
@@ -82,20 +84,10 @@ public class CreateUserHandler implements ICreateUserHandler {
         // 4. Single save — aggregate is complete
         userRepository.save(user);
 
-        // 5. Publish domain events to Outbox (same transaction)
+        // 5. Publish UserCreatedEvent to Outbox — email is sent asynchronously by the consumer
         eventPublisher.publishAll(user.pullDomainEvents());
 
-        // 6. Send VERIFY_EMAIL + UPDATE_PASSWORD email link (best-effort)
-        try {
-            identityProviderPort.sendAccountSetupEmail(externalAuthId);
-        } catch (Exception e) {
-            log.warn("Account setup email could not be sent for user [{}]: {}",
-                    user.getId(), e.getMessage());
-        }
-
-        log.info("User [{}] created successfully with externalAuthId [{}]",
-                user.getId(), externalAuthId.value());
-
+        log.info("User [{}] created with externalAuthId [{}]", user.getId(), externalAuthId.value());
         return user.getId();
     }
 }
