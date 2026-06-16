@@ -197,6 +197,18 @@ public final class User extends AggregateRoot<UUID> {
     }
 
     /**
+     * Signals that an admin has requested a password reset for this user.
+     * Only ACTIVE users are eligible — a deactivated account cannot receive a reset link.
+     * Raises {@link PasswordResetRequestedEvent}.
+     *
+     * @throws InvalidEntityStateTransitionException if the user is not ACTIVE
+     */
+    public void requestPasswordReset() {
+        requireStatus("requestPasswordReset", UserStatus.ACTIVE);
+        raiseDomainEvents(new PasswordResetRequestedEvent(this.id, this.externalAuthId, Instant.now()));
+    }
+
+    /**
      * Soft-deletes the user account.
      * Status transitions to DELETED — the row is kept for audit trail.
      * Raises {@link UserDeletedEvent}.

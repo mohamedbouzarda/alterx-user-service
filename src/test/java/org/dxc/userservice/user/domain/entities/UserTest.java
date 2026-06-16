@@ -362,6 +362,40 @@ class UserTest {
     }
 
     // =========================================================================
+    // requestPasswordReset
+    // =========================================================================
+
+    @Nested
+    @DisplayName("requestPasswordReset()")
+    class WhenRequestPasswordReset {
+
+        @Test
+        @DisplayName("should raise PasswordResetRequestedEvent carrying the user's ExternalAuthId when ACTIVE")
+        void should_raise_password_reset_requested_event_when_active() {
+            User sut = reconstituteActiveUser();
+
+            sut.requestPasswordReset();
+
+            List<IDomainEvent> events = sut.pullDomainEvents();
+            assertThat(events).hasSize(1);
+            assertThat(events.get(0)).isInstanceOf(PasswordResetRequestedEvent.class);
+            PasswordResetRequestedEvent event = (PasswordResetRequestedEvent) events.get(0);
+            assertThat(event.getAggregateRootId()).isEqualTo(sut.getId());
+            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID);
+        }
+
+        @Test
+        @DisplayName("should throw InvalidEntityStateTransitionException when user is INACTIVE")
+        void should_throw_when_user_is_inactive() {
+            User sut = reconstituteInactiveUser();
+
+            assertThatThrownBy(sut::requestPasswordReset)
+                    .isInstanceOf(InvalidEntityStateTransitionException.class)
+                    .hasMessageContaining("requestPasswordReset");
+        }
+    }
+
+    // =========================================================================
     // pullDomainEvents
     // =========================================================================
 
