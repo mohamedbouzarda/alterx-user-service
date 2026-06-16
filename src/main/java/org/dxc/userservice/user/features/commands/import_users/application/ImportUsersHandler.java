@@ -32,13 +32,13 @@ import java.util.UUID;
  * </ol>
  *
  * <h3>Transaction isolation</h3>
- * <p>This handler is non-transactional (implements {@code INonTransactionalCommandHandler}).
+ * <p>This handler is non-transactional (implements {@code IBulkCommandHandler}).
  * Each {@code userCreationPort.createUser()} call is wrapped in its own {@code @Transactional}
  * boundary inside {@code UserCreationAdapter}. A failure on row N rolls back only row N.
  *
  * <h3>No Spring annotations</h3>
  * <p>Registered as a bean by {@code ApplicationLayerScannerConfig} via
- * {@code INonTransactionalCommandHandler}. Not wrapped by {@code TransactionalDecoratorProcessor}.
+ * {@code IBulkCommandHandler}. Not wrapped by {@code TransactionalDecoratorProcessor}.
  */
 public class ImportUsersHandler implements IImportUsersHandler {
 
