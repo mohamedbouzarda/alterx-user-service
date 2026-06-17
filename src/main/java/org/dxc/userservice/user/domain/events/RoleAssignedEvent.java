@@ -10,7 +10,7 @@ import java.util.UUID;
  * Fired when a role is assigned to a User.
  * Consumed by: Outbox → Kafka → Audit Service.
  */
-public final class RoleAssignedEvent extends AbstractDomainEvent {
+public final class RoleAssignedEvent extends AbstractDomainEvent<UUID> {
 
     private final String   externalAuthId;
     private final UserRole role;

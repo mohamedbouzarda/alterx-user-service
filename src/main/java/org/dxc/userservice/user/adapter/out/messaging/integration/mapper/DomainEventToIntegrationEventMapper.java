@@ -17,7 +17,7 @@ public class DomainEventToIntegrationEventMapper {
 
     public UserCreatedIntegrationEvent toIntegration(UserCreatedEvent event) {
         return new UserCreatedIntegrationEvent(
-                (UUID) event.getAggregateRootId(),
+                event.getAggregateRootId(),
                 event.getExternalAuthId(),
                 event.getFirstName(),
                 event.getLastName(),
@@ -30,7 +30,7 @@ public class DomainEventToIntegrationEventMapper {
 
     public UserUpdatedIntegrationEvent toIntegration(UserUpdatedEvent event) {
         return new UserUpdatedIntegrationEvent(
-                (UUID) event.getAggregateRootId(),
+                event.getAggregateRootId(),
                 event.getFirstName(),
                 event.getLastName(),
                 event.getPhone(),
@@ -41,7 +41,7 @@ public class DomainEventToIntegrationEventMapper {
 
     public UserActivatedIntegrationEvent toIntegration(UserActivatedEvent event) {
         return new UserActivatedIntegrationEvent(
-                (UUID) event.getAggregateRootId(),
+                event.getAggregateRootId(),
                 event.getExternalAuthId(),
                 event.getOccurredOn()
         );
@@ -49,7 +49,7 @@ public class DomainEventToIntegrationEventMapper {
 
     public UserDeactivatedIntegrationEvent toIntegration(UserDeactivatedEvent event) {
         return new UserDeactivatedIntegrationEvent(
-                (UUID) event.getAggregateRootId(),
+                event.getAggregateRootId(),
                 event.getExternalAuthId(),
                 event.getOccurredOn()
         );
@@ -57,7 +57,7 @@ public class DomainEventToIntegrationEventMapper {
 
     public UserDeletedIntegrationEvent toIntegration(UserDeletedEvent event) {
         return new UserDeletedIntegrationEvent(
-                (UUID) event.getAggregateRootId(),
+                event.getAggregateRootId(),
                 event.getExternalAuthId(),
                 event.getOccurredOn()
         );
@@ -65,7 +65,7 @@ public class DomainEventToIntegrationEventMapper {
 
     public RoleAssignedIntegrationEvent toIntegration(RoleAssignedEvent event) {
         return new RoleAssignedIntegrationEvent(
-                (UUID) event.getAggregateRootId(),
+                event.getAggregateRootId(),
                 event.getExternalAuthId(),
                 event.getRole().name(),
                 event.getOccurredOn()
@@ -74,7 +74,7 @@ public class DomainEventToIntegrationEventMapper {
 
     public RoleRevokedIntegrationEvent toIntegration(RoleRevokedEvent event) {
         return new RoleRevokedIntegrationEvent(
-                (UUID) event.getAggregateRootId(),
+                event.getAggregateRootId(),
                 event.getExternalAuthId(),
                 event.getRole().name(),
                 event.getOccurredOn()
@@ -83,7 +83,7 @@ public class DomainEventToIntegrationEventMapper {
 
     public PasswordResetRequestedIntegrationEvent toIntegration(PasswordResetRequestedEvent event) {
         return new PasswordResetRequestedIntegrationEvent(
-                (UUID) event.getAggregateRootId(),
+                event.getAggregateRootId(),
                 event.getExternalAuthId(),
                 event.getOccurredOn()
         );

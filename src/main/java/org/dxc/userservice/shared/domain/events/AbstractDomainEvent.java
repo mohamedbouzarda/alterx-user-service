@@ -23,7 +23,7 @@ import java.util.UUID;
  *
  * <h3>Usage</h3>
  * <pre>{@code
- * public final class UserCreatedEvent extends AbstractDomainEvent {
+ * public final class UserCreatedEvent extends AbstractDomainEvent<UUID> {
  *
  *     private final String email;
  *
@@ -36,17 +36,17 @@ import java.util.UUID;
  * }
  * }</pre>
  */
-public abstract class AbstractDomainEvent implements IDomainEvent {
+public abstract class AbstractDomainEvent<ID> implements IDomainEvent {
 
     private final UUID eventId = UUID.randomUUID();
-    private final Object aggregateRootId;
+    private final ID aggregateRootId;
     private final Instant occurredOn;
 
     /**
      * @param aggregateRootId the ID of the Aggregate Root that raised this event (never null)
      * @param occurredOn      the UTC instant at which the business operation occurred (never null)
      */
-    protected AbstractDomainEvent(Object aggregateRootId, Instant occurredOn) {
+    protected AbstractDomainEvent(ID aggregateRootId, Instant occurredOn) {
         this.aggregateRootId = aggregateRootId;
         this.occurredOn = occurredOn;
     }
@@ -62,7 +62,7 @@ public abstract class AbstractDomainEvent implements IDomainEvent {
     }
 
     @Override
-    public Object getAggregateRootId() {
+    public ID getAggregateRootId() {
         return aggregateRootId;
     }
 }

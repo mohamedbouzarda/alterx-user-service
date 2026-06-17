@@ -9,7 +9,7 @@ import java.util.UUID;
  * Fired when a User account is soft-deleted.
  * Consumed by: Outbox → Kafka → Audit Service.
  */
-public final class UserDeletedEvent extends AbstractDomainEvent {
+public final class UserDeletedEvent extends AbstractDomainEvent<UUID> {
 
     private final String externalAuthId;
 

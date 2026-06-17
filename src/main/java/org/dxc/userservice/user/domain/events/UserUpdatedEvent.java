@@ -10,7 +10,7 @@ import java.util.UUID;
  * Fired when a User's profile fields are updated.
  * Consumed by: Outbox → Kafka → Audit Service.
  */
-public final class UserUpdatedEvent extends AbstractDomainEvent {
+public final class UserUpdatedEvent extends AbstractDomainEvent<UUID> {
 
     private final String    firstName;
     private final String    lastName;

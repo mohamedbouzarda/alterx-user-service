@@ -9,7 +9,7 @@ import java.util.UUID;
  * Fired when a User account is deactivated.
  * Consumed by: Outbox → Kafka → Notification Service, Audit Service.
  */
-public final class UserDeactivatedEvent extends AbstractDomainEvent {
+public final class UserDeactivatedEvent extends AbstractDomainEvent<UUID> {
 
     private final String externalAuthId;
 

@@ -10,7 +10,7 @@ import java.util.UUID;
  * Fired when a new User account is created.
  * Consumed by: Outbox → Kafka → send_account_setup_email consumer (account setup email).
  */
-public final class UserCreatedEvent extends AbstractDomainEvent {
+public final class UserCreatedEvent extends AbstractDomainEvent<UUID> {
 
     private final String externalAuthId;
     private final String firstName;

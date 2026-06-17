@@ -10,7 +10,7 @@ import java.util.UUID;
  * Consumed by: Outbox → Kafka → send_account_setup_email consumer
  * which sends a Keycloak UPDATE_PASSWORD action email.
  */
-public final class PasswordResetRequestedEvent extends AbstractDomainEvent {
+public final class PasswordResetRequestedEvent extends AbstractDomainEvent<UUID> {
 
     private final String externalAuthId;
 

@@ -10,7 +10,7 @@ import java.util.UUID;
  * Fired when a role is revoked from a User.
  * Consumed by: Outbox → Kafka → Audit Service.
  */
-public final class RoleRevokedEvent extends AbstractDomainEvent {
+public final class RoleRevokedEvent extends AbstractDomainEvent<UUID> {
 
     private final String   externalAuthId;
     private final UserRole role;
