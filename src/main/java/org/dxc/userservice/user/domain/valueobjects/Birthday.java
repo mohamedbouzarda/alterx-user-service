@@ -38,10 +38,12 @@ public final class Birthday extends ValueObject {
      *                                     or violates the minimum age constraint
      */
     public static Birthday of(LocalDate date) {
+        return of(date, LocalDate.now());
+    }
+
+    public static Birthday of(LocalDate date, LocalDate today) {
         if (date == null)
             throw new InvalidValueObjectException(DomainConstraints.BIRTHDAY_NULL_MESSAGE);
-
-        LocalDate today = LocalDate.now();
 
         if (!date.isBefore(today))
             throw new InvalidValueObjectException(DomainConstraints.BIRTHDAY_FUTURE_MESSAGE);
@@ -57,13 +59,12 @@ public final class Birthday extends ValueObject {
         return value;
     }
 
-    /**
-     * Returns the user's current age in full years.
-     *
-     * @return age in years (always &ge; {@link DomainConstraints#MINIMUM_AGE_YEARS})
-     */
     public int age() {
-        return Period.between(value, LocalDate.now()).getYears();
+        return age(LocalDate.now());
+    }
+
+    public int age(LocalDate today) {
+        return Period.between(value, today).getYears();
     }
 
     @Override
