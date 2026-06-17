@@ -1,18 +1,18 @@
-package org.dxc.userservice.user.features.commands.send_keycloak_action_email.adapter.in.messaging;
+package org.dxc.userservice.user.features.commands.send_account_action_email.adapter.in.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.dxc.userservice.shared.messaging.events.integration.PasswordResetRequestedIntegrationEvent;
 import org.dxc.userservice.shared.messaging.events.integration.UserCreatedIntegrationEvent;
 import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
-import org.dxc.userservice.user.features.commands.send_keycloak_action_email.application.SendAccountSetupEmailCommand;
-import org.dxc.userservice.user.features.commands.send_keycloak_action_email.application.port.in.ISendAccountSetupEmailHandler;
+import org.dxc.userservice.user.features.commands.send_account_action_email.application.SendAccountSetupEmailCommand;
+import org.dxc.userservice.user.features.commands.send_account_action_email.application.port.in.ISendAccountSetupEmailHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Kafka inbound adapter for the send_keycloak_action_email feature.
+ * Kafka inbound adapter for the send_account_action_email feature.
  *
  * <p>Listens to two topics and dispatches both to {@link ISendAccountSetupEmailHandler}:
  * <ul>

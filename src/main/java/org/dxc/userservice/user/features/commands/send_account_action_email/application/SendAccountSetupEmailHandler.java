@@ -1,12 +1,12 @@
-package org.dxc.userservice.user.features.commands.send_keycloak_action_email.application;
+package org.dxc.userservice.user.features.commands.send_account_action_email.application;
 
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
-import org.dxc.userservice.user.features.commands.send_keycloak_action_email.application.port.in.ISendAccountSetupEmailHandler;
+import org.dxc.userservice.user.features.commands.send_account_action_email.application.port.in.ISendAccountSetupEmailHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Handler for the SendKeycloakActionEmail use case.
+ * Handler for the SendAccountActionEmail use case.
  *
  * <p>Handles two triggers via {@code UserLifecycleKafkaConsumer}:
  * <ul>
@@ -32,7 +32,7 @@ public class SendAccountSetupEmailHandler implements ISendAccountSetupEmailHandl
 
     @Override
     public void handle(SendAccountSetupEmailCommand command) {
-        log.info("Sending Keycloak action email for externalAuthId [{}]", command.externalAuthId().value());
+        log.info("Sending account setup email for externalAuthId [{}]", command.externalAuthId().value());
         identityProviderPort.sendAccountSetupEmail(command.externalAuthId());
     }
 }

@@ -1,11 +1,11 @@
-package org.dxc.userservice.user.features.commands.send_keycloak_action_email.adapter.in.messaging;
+package org.dxc.userservice.user.features.commands.send_account_action_email.adapter.in.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
-import org.dxc.userservice.user.features.commands.send_keycloak_action_email.application.SendAccountSetupEmailCommand;
-import org.dxc.userservice.user.features.commands.send_keycloak_action_email.application.port.in.ISendAccountSetupEmailHandler;
+import org.dxc.userservice.user.features.commands.send_account_action_email.application.SendAccountSetupEmailCommand;
+import org.dxc.userservice.user.features.commands.send_account_action_email.application.port.in.ISendAccountSetupEmailHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -28,9 +28,9 @@ class UserLifecycleKafkaConsumerTest {
     // Collaborateurs & SUT
     // =========================================================================
 
-    private ISendAccountSetupEmailHandler  handler;
-    private ObjectMapper                   objectMapper;
-    private UserLifecycleKafkaConsumer     sut;
+    private ISendAccountSetupEmailHandler handler;
+    private ObjectMapper                  objectMapper;
+    private UserLifecycleKafkaConsumer    sut;
 
     // =========================================================================
     // Fixtures partagées
