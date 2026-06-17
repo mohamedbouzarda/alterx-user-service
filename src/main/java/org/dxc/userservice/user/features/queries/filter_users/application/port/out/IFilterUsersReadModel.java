@@ -7,7 +7,7 @@ import org.springframework.data.domain.Page;
 
 /**
  * Output port — read model for the FilterUsers use case.
- * Implemented by {@code UserReadJpaRepositoryAdapter}.
+ * Implemented by {@code FilterUsersJpaAdapter}.
  */
 public interface IFilterUsersReadModel {
     Page<IUserSummaryProjection> filter(UserFilter filter, PageQuery pageQuery);
