@@ -2,7 +2,6 @@ package org.dxc.userservice.user.domain.repository;
 
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.valueobjects.Email;
-import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -46,28 +45,8 @@ public interface IUserRepository {
     Optional<User> findById(UUID id);
 
     /**
-     * Returns the User aggregate for the given email address, if it exists.
-     * Used during user creation to enforce email uniqueness before calling
-     * the identity provider.
-     *
-     * @param email the validated email Value Object
-     * @return an {@link Optional} containing the aggregate, or empty if not found
-     */
-    Optional<User> findByEmail(Email email);
-
-    /**
-     * Returns the User aggregate linked to the given identity provider subject ID.
-     * Used when processing inbound IdP events or correlating with external systems.
-     *
-     * @param externalAuthId the IdP subject UUID
-     * @return an {@link Optional} containing the aggregate, or empty if not found
-     */
-    Optional<User> findByExternalAuthId(ExternalAuthId externalAuthId);
-
-    /**
      * Returns {@code true} if a user with the given email already exists.
-     * Used as a fast existence check before calling the identity provider —
-     * cheaper than {@link #findByEmail(Email)} since it avoids loading the full aggregate.
+     * Used as a fast existence check before calling the identity provider.
      *
      * @param email the validated email Value Object
      * @return {@code true} if a user with this email exists, {@code false} otherwise

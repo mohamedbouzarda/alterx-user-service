@@ -5,7 +5,6 @@ import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUser
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Email;
-import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,28 +56,6 @@ public class UserWriteJpaRepositoryAdapter implements IUserRepository {
     @Transactional(readOnly = true)
     public Optional<User> findById(UUID id) {
         return jpaRepository.findById(id)
-                .map(userMapper::toDomain);
-    }
-
-    /**
-     * Loads the full User aggregate by email address.
-     * Used during CreateUser to enforce email uniqueness before calling the IdP.
-     */
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<User> findByEmail(Email email) {
-        return jpaRepository.findByEmail(email.value())
-                .map(userMapper::toDomain);
-    }
-
-    /**
-     * Loads the full User aggregate by IdP subject UUID.
-     * Used when correlating inbound IdP events or external system calls.
-     */
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<User> findByExternalAuthId(ExternalAuthId externalAuthId) {
-        return jpaRepository.findByExternalAuthId(externalAuthId.value())
                 .map(userMapper::toDomain);
     }
 

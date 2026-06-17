@@ -24,11 +24,7 @@ public interface IUserJpaRepository
         extends JpaRepository<UserJpaEntity, UUID>,
         QuerydslPredicateExecutor<UserJpaEntity> {
 
-    // ── Write-side lookups ────────────────────────────────────────────────────
-
     Optional<UserJpaEntity> findByEmail(String email);
-
-    Optional<UserJpaEntity> findByExternalAuthId(String externalAuthId);
 
     boolean existsByEmail(String email);
 
