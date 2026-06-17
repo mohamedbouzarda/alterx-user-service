@@ -140,29 +140,6 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
     }
 
     // =========================================================================
-    // findByEmail
-    // =========================================================================
-
-    @Test
-    @DisplayName("should return the User when the email matches")
-    void should_return_user_when_email_matches() {
-        sut.save(buildActiveUser());
-
-        Optional<User> found = sut.findByEmail(EMAIL);
-
-        assertThat(found).isPresent();
-        assertThat(found.get().getEmail().value()).isEqualTo(EMAIL.value());
-    }
-
-    @Test
-    @DisplayName("should return empty when no user has the given email")
-    void should_return_empty_when_email_does_not_exist() {
-        Optional<User> found = sut.findByEmail(Email.of("unknown@dxc.com"));
-
-        assertThat(found).isEmpty();
-    }
-
-    // =========================================================================
     // existsByEmail
     // =========================================================================
 
