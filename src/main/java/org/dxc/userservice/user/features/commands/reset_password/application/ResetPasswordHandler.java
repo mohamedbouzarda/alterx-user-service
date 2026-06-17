@@ -44,6 +44,7 @@ public class ResetPasswordHandler implements IResetPasswordHandler {
 
         user.requestPasswordReset();
 
+        // no save() — requestPasswordReset() raises an event only, it mutates no aggregate state
         eventPublisher.publishAll(user.pullDomainEvents());
 
         log.info("PasswordResetRequestedEvent published for user [{}]", user.getId());
