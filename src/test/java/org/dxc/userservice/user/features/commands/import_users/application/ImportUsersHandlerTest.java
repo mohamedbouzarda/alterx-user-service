@@ -1,35 +1,56 @@
 package org.dxc.userservice.user.features.commands.import_users.application;
 
 import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Email;
-import org.dxc.userservice.user.features.commands.import_users.application.port.out.IUserCreationPort;
+import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @DisplayName("ImportUsersHandler")
 class ImportUsersHandlerTest {
 
-    private IUserCreationPort userCreationPort;
-    private ImportUsersHandler sut;
-
-    private static final UUID USER_ID_1 = UUID.fromString("11111111-0000-0000-0000-000000000000");
-    private static final UUID USER_ID_2 = UUID.fromString("22222222-0000-0000-0000-000000000000");
-    private static final UUID USER_ID_3 = UUID.fromString("33333333-0000-0000-0000-000000000000");
+    private IUserRepository       userRepository;
+    private IIdentityProviderPort identityProviderPort;
+    private IEventPublisher       eventPublisher;
+    private TransactionTemplate   transactionTemplate;
+    private ImportUsersHandler    sut;
 
     @BeforeEach
+    @SuppressWarnings("unchecked")
     void setUp() {
-        userCreationPort = mock(IUserCreationPort.class);
-        sut = new ImportUsersHandler(userCreationPort);
+        userRepository       = mock(IUserRepository.class);
+        identityProviderPort = mock(IIdentityProviderPort.class);
+        eventPublisher       = mock(IEventPublisher.class);
+        transactionTemplate  = mock(TransactionTemplate.class);
+
+        // Execute the callback inline — simulates commit without a real datasource
+        when(transactionTemplate.execute(any())).thenAnswer(inv -> {
+            TransactionCallback<?> cb = inv.getArgument(0);
+            return cb.doInTransaction(mock(TransactionStatus.class));
+        });
+
+        sut = new ImportUsersHandler(userRepository, identityProviderPort, eventPublisher, transactionTemplate);
     }
 
     // ── Fixtures ──────────────────────────────────────────────────────────────
@@ -51,10 +72,10 @@ class ImportUsersHandlerTest {
     class WhenAllRowsSucceed {
 
         @BeforeEach
-        void stubPort() {
-            when(userCreationPort.createUser(any(), any(), any(), any(), any()))
-                    .thenReturn(USER_ID_1)
-                    .thenReturn(USER_ID_2);
+        void stub() {
+            when(identityProviderPort.createUser(any(), any(), any()))
+                    .thenReturn(ExternalAuthId.of(UUID.randomUUID().toString()))
+                    .thenReturn(ExternalAuthId.of(UUID.randomUUID().toString()));
         }
 
         @Test
@@ -68,13 +89,14 @@ class ImportUsersHandlerTest {
         }
 
         @Test
-        @DisplayName("should return succeeded list containing all created UUIDs")
+        @DisplayName("should return succeeded list with one UUID per row")
         void should_return_all_succeeded_uuids() {
             ImportUsersResult result = sut.handle(commandWith(
                     validRow(1, "alice@example.com"),
                     validRow(2, "bob@example.com")));
 
-            assertThat(result.succeeded()).containsExactly(USER_ID_1, USER_ID_2);
+            assertThat(result.succeeded()).hasSize(2);
+            assertThat(result.succeeded()).doesNotContainNull();
         }
 
         @Test
@@ -88,25 +110,21 @@ class ImportUsersHandlerTest {
         }
 
         @Test
-        @DisplayName("should call userCreationPort once per row")
-        void should_call_creation_port_once_per_row() {
+        @DisplayName("should call identityProviderPort.createUser once per row")
+        void should_call_idp_once_per_row() {
             sut.handle(commandWith(
                     validRow(1, "alice@example.com"),
                     validRow(2, "bob@example.com")));
 
-            verify(userCreationPort, times(2)).createUser(any(), any(), any(), any(), any());
+            verify(identityProviderPort, times(2)).createUser(any(), any(), any());
         }
 
         @Test
-        @DisplayName("should forward the email from the row to the creation port")
-        void should_forward_email_to_creation_port() {
-            @SuppressWarnings("unchecked")
-            ArgumentCaptor<Email> emailCaptor = ArgumentCaptor.forClass(Email.class);
-
+        @DisplayName("should forward the email from the row to identityProviderPort")
+        void should_forward_email_to_idp() {
             sut.handle(commandWith(validRow(1, "alice@example.com")));
 
-            verify(userCreationPort).createUser(any(), any(), emailCaptor.capture(), any(), any());
-            assertThat(emailCaptor.getValue().value()).isEqualTo("alice@example.com");
+            verify(identityProviderPort).createUser(any(), any(), eq(Email.of("alice@example.com")));
         }
     }
 
@@ -119,11 +137,10 @@ class ImportUsersHandlerTest {
     class WhenSomeRowsFail {
 
         @BeforeEach
-        void stubPort() {
-            when(userCreationPort.createUser(any(), any(), any(), any(), any()))
-                    .thenReturn(USER_ID_1)
-                    .thenThrow(new DuplicateResourceException("User", "bob@example.com"))
-                    .thenReturn(USER_ID_3);
+        void stub() {
+            when(userRepository.existsByEmail(Email.of("bob@example.com"))).thenReturn(true);
+            when(identityProviderPort.createUser(any(), any(), any()))
+                    .thenReturn(ExternalAuthId.of(UUID.randomUUID().toString()));
         }
 
         @Test
@@ -134,7 +151,7 @@ class ImportUsersHandlerTest {
                     validRow(2, "bob@example.com"),
                     validRow(3, "charlie@example.com")));
 
-            assertThat(result.succeeded()).containsExactly(USER_ID_1, USER_ID_3);
+            assertThat(result.succeeded()).hasSize(2);
             assertThat(result.failed()).hasSize(1);
         }
 
@@ -161,14 +178,15 @@ class ImportUsersHandlerTest {
         }
 
         @Test
-        @DisplayName("should still call userCreationPort for every row even after a failure")
-        void should_call_port_for_every_row_even_after_failure() {
+        @DisplayName("should still call identityProviderPort for non-duplicate rows even after a failure")
+        void should_call_idp_for_non_duplicate_rows() {
             sut.handle(commandWith(
                     validRow(1, "alice@example.com"),
                     validRow(2, "bob@example.com"),
                     validRow(3, "charlie@example.com")));
 
-            verify(userCreationPort, times(3)).createUser(any(), any(), any(), any(), any());
+            // bob is blocked at existsByEmail — only alice and charlie reach the IdP
+            verify(identityProviderPort, times(2)).createUser(any(), any(), any());
         }
     }
 
@@ -182,7 +200,7 @@ class ImportUsersHandlerTest {
 
         @BeforeEach
         void stubAllFail() {
-            when(userCreationPort.createUser(any(), any(), any(), any(), any()))
+            when(identityProviderPort.createUser(any(), any(), any()))
                     .thenThrow(new RuntimeException("IdP unavailable"));
         }
 
@@ -235,7 +253,7 @@ class ImportUsersHandlerTest {
 
             assertThat(result.failed()).hasSize(1);
             assertThat(result.failed().get(0).rowIndex()).isEqualTo(1);
-            verify(userCreationPort, never()).createUser(any(), any(), any(), any(), any());
+            verify(identityProviderPort, never()).createUser(any(), any(), any());
         }
 
         @Test
@@ -247,7 +265,7 @@ class ImportUsersHandlerTest {
             ImportUsersResult result = sut.handle(commandWith(badRow));
 
             assertThat(result.failed()).hasSize(1);
-            verify(userCreationPort, never()).createUser(any(), any(), any(), any(), any());
+            verify(identityProviderPort, never()).createUser(any(), any(), any());
         }
     }
 
@@ -267,7 +285,7 @@ class ImportUsersHandlerTest {
             assertThat(result.total()).isZero();
             assertThat(result.succeeded()).isEmpty();
             assertThat(result.failed()).isEmpty();
-            verifyNoInteractions(userCreationPort);
+            verifyNoInteractions(identityProviderPort);
         }
     }
 }

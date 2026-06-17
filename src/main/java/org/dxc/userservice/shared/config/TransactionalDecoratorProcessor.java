@@ -23,11 +23,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       {@link org.springframework.transaction.support.TransactionTemplate} proxy.
  *       One transaction per command invocation. {@link IBulkCommandHandler} is
  *       deliberately excluded — it manages its own per-row isolation.</li>
- *   <li><strong>{@code @Transactional} on {@code UserCreationAdapter}</strong> —
- *       provides per-row transaction isolation for the import_users slice. Each
- *       row commits independently so a failure on row N does not roll back
- *       already-committed rows. This sits outside the command handler boundary,
- *       which is why it cannot use tier 1.</li>
+ *   <li><strong>{@link org.springframework.transaction.support.TransactionTemplate} in
+ *       {@code ImportUsersHandler}</strong> — provides per-row transaction isolation
+ *       for the import_users slice. Each row commits independently so a failure on
+ *       row N does not roll back already-committed rows. {@code ImportUsersHandler}
+ *       implements {@code IBulkCommandHandler} and is therefore skipped by tier 1;
+ *       it manages its own boundary via an injected {@code TransactionTemplate}.</li>
  *   <li><strong>{@code @Transactional(readOnly = true)} on query adapters</strong> —
  *       applied directly to read-side JPA adapters (e.g. {@code GetUserByIdJpaAdapter}).
  *       Read-only transactions bypass the write lock overhead and allow Hibernate

@@ -1,6 +1,11 @@
 package org.dxc.userservice.user.features.commands.create_user.application;
 
-import org.dxc.userservice.user.application.UserCreationService;
+import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.dxc.userservice.user.features.commands.create_user.application.port.in.ICreateUserHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,36 +15,48 @@ import java.util.UUID;
 /**
  * Handler for the CreateUser use case.
  *
- * <p>Delegates orchestration to {@link UserCreationService}.
- * Transaction is provided by {@code TransactionalDecoratorProcessor}.
- *
- * <h3>No Spring annotations</h3>
- * <p>Registered as a bean by {@code ApplicationLayerScannerConfig} via
- * {@code IReturnCommandHandler}.
+ * <p>No Spring annotations — registered as a bean by {@code ApplicationLayerScannerConfig}
+ * and wrapped in a transaction by {@code TransactionalDecoratorProcessor}.
  */
 public class CreateUserHandler implements ICreateUserHandler {
 
     private static final Logger log = LoggerFactory.getLogger(CreateUserHandler.class);
 
-    private final UserCreationService creationService;
+    private final IUserRepository       userRepository;
+    private final IIdentityProviderPort identityProviderPort;
+    private final IEventPublisher       eventPublisher;
 
-    public CreateUserHandler(UserCreationService creationService) {
-        this.creationService = creationService;
+    public CreateUserHandler(IUserRepository userRepository,
+                             IIdentityProviderPort identityProviderPort,
+                             IEventPublisher eventPublisher) {
+        this.userRepository       = userRepository;
+        this.identityProviderPort = identityProviderPort;
+        this.eventPublisher       = eventPublisher;
     }
 
     @Override
     public UUID handle(CreateUserCommand command) {
         log.info("Creating user with email [{}]", command.email().value());
 
-        UUID userId = creationService.createUser(
-                command.firstName(),
-                command.lastName(),
-                command.email(),
-                command.phone(),
-                command.birthday()
-        );
+        if (userRepository.existsByEmail(command.email()))
+            throw new DuplicateResourceException("User", command.email().value());
 
-        log.info("User [{}] created successfully", userId);
-        return userId;
+        ExternalAuthId externalAuthId = identityProviderPort.createUser(
+                command.firstName(), command.lastName(), command.email());
+
+        User user = User.createUserBuilder()
+                .firstName(command.firstName())
+                .lastName(command.lastName())
+                .email(command.email())
+                .phone(command.phone())
+                .birthday(command.birthday())
+                .externalAuthId(externalAuthId)
+                .build();
+
+        userRepository.save(user);
+        eventPublisher.publishAll(user.pullDomainEvents());
+
+        log.info("User [{}] created successfully", user.getId());
+        return user.getId();
     }
 }
