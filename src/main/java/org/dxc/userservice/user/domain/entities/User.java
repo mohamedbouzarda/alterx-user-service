@@ -88,12 +88,12 @@ public final class User extends AggregateRoot<UUID> {
 
         raiseDomainEvents(new UserCreatedEvent(
                 this.id,
-                this.externalAuthId,
-                this.firstName,
-                this.lastName,
-                this.email,
-                this.phone,
-                this.birthday,
+                this.externalAuthId.value(),
+                this.firstName.value(),
+                this.lastName.value(),
+                this.email.value(),
+                this.phone.value(),
+                this.birthday.value(),
                 this.createdAt));
     }
 
@@ -180,7 +180,7 @@ public final class User extends AggregateRoot<UUID> {
     public void activate() {
         requireStatus("activate", UserStatus.INACTIVE);
         this.status = UserStatus.ACTIVE;
-        raiseDomainEvents(new UserActivatedEvent(this.id, this.externalAuthId, Instant.now()));
+        raiseDomainEvents(new UserActivatedEvent(this.id, this.externalAuthId.value(), Instant.now()));
     }
 
     /**
@@ -193,7 +193,7 @@ public final class User extends AggregateRoot<UUID> {
     public void deactivate() {
         requireStatus("deactivate", UserStatus.ACTIVE);
         this.status = UserStatus.INACTIVE;
-        raiseDomainEvents(new UserDeactivatedEvent(this.id, this.externalAuthId, Instant.now()));
+        raiseDomainEvents(new UserDeactivatedEvent(this.id, this.externalAuthId.value(), Instant.now()));
     }
 
     /**
@@ -205,7 +205,7 @@ public final class User extends AggregateRoot<UUID> {
      */
     public void requestPasswordReset() {
         requireStatus("requestPasswordReset", UserStatus.ACTIVE);
-        raiseDomainEvents(new PasswordResetRequestedEvent(this.id, this.externalAuthId, Instant.now()));
+        raiseDomainEvents(new PasswordResetRequestedEvent(this.id, this.externalAuthId.value(), Instant.now()));
     }
 
     /**
@@ -220,7 +220,7 @@ public final class User extends AggregateRoot<UUID> {
             throw new InvalidEntityStateTransitionException(
                     "User [" + this.id + "] is already DELETED.");
         this.status = UserStatus.DELETED;
-        raiseDomainEvents(new UserDeletedEvent(this.id, this.externalAuthId, Instant.now()));
+        raiseDomainEvents(new UserDeletedEvent(this.id, this.externalAuthId.value(), Instant.now()));
     }
 
     // =========================================================================
@@ -248,10 +248,10 @@ public final class User extends AggregateRoot<UUID> {
 
         raiseDomainEvents(new UserUpdatedEvent(
                 this.id,
-                this.firstName,
-                this.lastName,
-                this.phone,
-                this.birthday,
+                this.firstName.value(),
+                this.lastName.value(),
+                this.phone.value(),
+                this.birthday.value(),
                 Instant.now()));
     }
 
@@ -274,7 +274,7 @@ public final class User extends AggregateRoot<UUID> {
             throw new InvalidEntityStateTransitionException(
                     "User [" + this.id + "] already holds role [" + role + "].");
         roles.add(role);
-        raiseDomainEvents(new RoleAssignedEvent(this.id, this.externalAuthId, role, Instant.now()));
+        raiseDomainEvents(new RoleAssignedEvent(this.id, this.externalAuthId.value(), role, Instant.now()));
     }
 
     /**
@@ -290,7 +290,7 @@ public final class User extends AggregateRoot<UUID> {
             throw new InvalidEntityStateTransitionException(
                     "User [" + this.id + "] does not hold role [" + role + "]. Cannot revoke.");
         roles.remove(role);
-        raiseDomainEvents(new RoleRevokedEvent(this.id, this.externalAuthId, role, Instant.now()));
+        raiseDomainEvents(new RoleRevokedEvent(this.id, this.externalAuthId.value(), role, Instant.now()));
     }
 
     // =========================================================================

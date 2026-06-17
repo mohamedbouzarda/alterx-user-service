@@ -110,11 +110,11 @@ class UserTest {
             assertThat(events).hasSize(1);
             UserCreatedEvent event = (UserCreatedEvent) events.get(0);
             assertThat(event.getAggregateRootId()).isEqualTo(sut.getId());
-            assertThat(event.getEmail()).isEqualTo(EMAIL);
-            assertThat(event.getFirstName()).isEqualTo(FIRST_NAME);
-            assertThat(event.getLastName()).isEqualTo(LAST_NAME);
-            assertThat(event.getPhone()).isEqualTo(PHONE);
-            assertThat(event.getBirthday()).isEqualTo(BIRTHDAY);
+            assertThat(event.getEmail()).isEqualTo(EMAIL.value());
+            assertThat(event.getFirstName()).isEqualTo(FIRST_NAME.value());
+            assertThat(event.getLastName()).isEqualTo(LAST_NAME.value());
+            assertThat(event.getPhone()).isEqualTo(PHONE.value());
+            assertThat(event.getBirthday()).isEqualTo(BIRTHDAY.value());
         }
     }
 
@@ -164,7 +164,7 @@ class UserTest {
             assertThat(events).hasSize(1);
             UserActivatedEvent event = (UserActivatedEvent) events.get(0);
             assertThat(event.getAggregateRootId()).isEqualTo(sut.getId());
-            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID);
+            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID.value());
         }
 
         @Test
@@ -198,7 +198,7 @@ class UserTest {
             assertThat(events).hasSize(1);
             UserDeactivatedEvent event = (UserDeactivatedEvent) events.get(0);
             assertThat(event.getAggregateRootId()).isEqualTo(sut.getId());
-            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID);
+            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID.value());
         }
 
         @Test
@@ -238,10 +238,10 @@ class UserTest {
             assertThat(events).hasSize(1);
             UserUpdatedEvent event = (UserUpdatedEvent) events.get(0);
             assertThat(event.getAggregateRootId()).isEqualTo(sut.getId());
-            assertThat(event.getFirstName()).isEqualTo(newFirstName);
-            assertThat(event.getLastName()).isEqualTo(LAST_NAME);
-            assertThat(event.getPhone()).isEqualTo(newPhone);
-            assertThat(event.getBirthday()).isEqualTo(BIRTHDAY);
+            assertThat(event.getFirstName()).isEqualTo(newFirstName.value());
+            assertThat(event.getLastName()).isEqualTo(LAST_NAME.value());
+            assertThat(event.getPhone()).isEqualTo(newPhone.value());
+            assertThat(event.getBirthday()).isEqualTo(BIRTHDAY.value());
         }
 
         @Test
@@ -298,7 +298,7 @@ class UserTest {
             RoleAssignedEvent event = (RoleAssignedEvent) events.get(0);
             assertThat(event.getAggregateRootId()).isEqualTo(sut.getId());
             assertThat(event.getRole()).isEqualTo(UserRole.ADMIN);
-            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID);
+            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID.value());
         }
 
         @Test
@@ -347,7 +347,7 @@ class UserTest {
             RoleRevokedEvent event = (RoleRevokedEvent) events.get(0);
             assertThat(event.getAggregateRootId()).isEqualTo(sut.getId());
             assertThat(event.getRole()).isEqualTo(UserRole.TEAM_LEAD);
-            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID);
+            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID.value());
         }
 
         @Test
@@ -381,7 +381,7 @@ class UserTest {
             assertThat(events.get(0)).isInstanceOf(PasswordResetRequestedEvent.class);
             PasswordResetRequestedEvent event = (PasswordResetRequestedEvent) events.get(0);
             assertThat(event.getAggregateRootId()).isEqualTo(sut.getId());
-            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID);
+            assertThat(event.getExternalAuthId()).isEqualTo(EXT_ID.value());
         }
 
         @Test

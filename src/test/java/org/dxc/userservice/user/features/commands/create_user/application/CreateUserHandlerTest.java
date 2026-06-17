@@ -164,7 +164,7 @@ class CreateUserHandlerTest {
             assertThat(captor.getValue()).hasSize(1);
             assertThat(captor.getValue().get(0)).isInstanceOf(UserCreatedEvent.class);
             UserCreatedEvent event = (UserCreatedEvent) captor.getValue().get(0);
-            assertThat(event.getExternalAuthId().value()).isEqualTo(KEYCLOAK_ID);
+            assertThat(event.getExternalAuthId()).isEqualTo(KEYCLOAK_ID);
         }
     }
 

@@ -1,9 +1,9 @@
 package org.dxc.userservice.user.domain.events;
 
 import org.dxc.userservice.shared.domain.events.AbstractDomainEvent;
-import org.dxc.userservice.user.domain.valueobjects.*;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -12,22 +12,22 @@ import java.util.UUID;
  */
 public final class UserUpdatedEvent extends AbstractDomainEvent {
 
-    private final FirstName firstName;
-    private final LastName lastName;
-    private final PhoneNumber phone;
-    private final Birthday birthday;
+    private final String    firstName;
+    private final String    lastName;
+    private final String    phone;
+    private final LocalDate birthday;
 
-    public UserUpdatedEvent(UUID userId, FirstName firstName, LastName lastName,
-                            PhoneNumber phone, Birthday birthday, Instant occurredOn) {
+    public UserUpdatedEvent(UUID userId, String firstName, String lastName,
+                            String phone, LocalDate birthday, Instant occurredOn) {
         super(userId, occurredOn);
         this.firstName = firstName;
-        this.lastName = lastName;
-        this.phone = phone;
-        this.birthday = birthday;
+        this.lastName  = lastName;
+        this.phone     = phone;
+        this.birthday  = birthday;
     }
 
-    public FirstName getFirstName() { return firstName; }
-    public LastName getLastName()   { return lastName; }
-    public PhoneNumber getPhone()   { return phone; }
-    public Birthday getBirthday()   { return birthday; }
+    public String    getFirstName() { return firstName; }
+    public String    getLastName()  { return lastName; }
+    public String    getPhone()     { return phone; }
+    public LocalDate getBirthday()  { return birthday; }
 }

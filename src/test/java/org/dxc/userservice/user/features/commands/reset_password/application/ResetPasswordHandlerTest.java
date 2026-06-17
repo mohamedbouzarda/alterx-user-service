@@ -116,7 +116,7 @@ class ResetPasswordHandlerTest {
             assertThat(captor.getValue()).hasSize(1);
             assertThat(captor.getValue().get(0)).isInstanceOf(PasswordResetRequestedEvent.class);
             PasswordResetRequestedEvent event = (PasswordResetRequestedEvent) captor.getValue().get(0);
-            assertThat(event.getExternalAuthId()).isEqualTo(EXTERNAL_AUTH_ID);
+            assertThat(event.getExternalAuthId()).isEqualTo(EXTERNAL_AUTH_ID.value());
         }
 
         @Test
