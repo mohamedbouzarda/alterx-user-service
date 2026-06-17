@@ -2,7 +2,7 @@ package org.dxc.userservice.user.adapter.out.messaging.integration.mapper;
 
 import org.dxc.userservice.user.adapter.out.messaging.integration.events.*;
 import org.dxc.userservice.user.domain.events.*;
-import org.mapstruct.Mapper;
+import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
@@ -12,10 +12,10 @@ import java.util.UUID;
  * <p>Domain events carry primitives — this mapper copies fields directly
  * with no unwrapping needed.
  */
-@Mapper(componentModel = "spring")
-public interface DomainEventToIntegrationEventMapper {
+@Component
+public class DomainEventToIntegrationEventMapper {
 
-    default UserCreatedIntegrationEvent toIntegration(UserCreatedEvent event) {
+    public UserCreatedIntegrationEvent toIntegration(UserCreatedEvent event) {
         return new UserCreatedIntegrationEvent(
                 (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId(),
@@ -28,7 +28,7 @@ public interface DomainEventToIntegrationEventMapper {
         );
     }
 
-    default UserUpdatedIntegrationEvent toIntegration(UserUpdatedEvent event) {
+    public UserUpdatedIntegrationEvent toIntegration(UserUpdatedEvent event) {
         return new UserUpdatedIntegrationEvent(
                 (UUID) event.getAggregateRootId(),
                 event.getFirstName(),
@@ -39,7 +39,7 @@ public interface DomainEventToIntegrationEventMapper {
         );
     }
 
-    default UserActivatedIntegrationEvent toIntegration(UserActivatedEvent event) {
+    public UserActivatedIntegrationEvent toIntegration(UserActivatedEvent event) {
         return new UserActivatedIntegrationEvent(
                 (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId(),
@@ -47,7 +47,7 @@ public interface DomainEventToIntegrationEventMapper {
         );
     }
 
-    default UserDeactivatedIntegrationEvent toIntegration(UserDeactivatedEvent event) {
+    public UserDeactivatedIntegrationEvent toIntegration(UserDeactivatedEvent event) {
         return new UserDeactivatedIntegrationEvent(
                 (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId(),
@@ -55,7 +55,7 @@ public interface DomainEventToIntegrationEventMapper {
         );
     }
 
-    default UserDeletedIntegrationEvent toIntegration(UserDeletedEvent event) {
+    public UserDeletedIntegrationEvent toIntegration(UserDeletedEvent event) {
         return new UserDeletedIntegrationEvent(
                 (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId(),
@@ -63,7 +63,7 @@ public interface DomainEventToIntegrationEventMapper {
         );
     }
 
-    default RoleAssignedIntegrationEvent toIntegration(RoleAssignedEvent event) {
+    public RoleAssignedIntegrationEvent toIntegration(RoleAssignedEvent event) {
         return new RoleAssignedIntegrationEvent(
                 (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId(),
@@ -72,7 +72,7 @@ public interface DomainEventToIntegrationEventMapper {
         );
     }
 
-    default RoleRevokedIntegrationEvent toIntegration(RoleRevokedEvent event) {
+    public RoleRevokedIntegrationEvent toIntegration(RoleRevokedEvent event) {
         return new RoleRevokedIntegrationEvent(
                 (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId(),
@@ -81,7 +81,7 @@ public interface DomainEventToIntegrationEventMapper {
         );
     }
 
-    default PasswordResetRequestedIntegrationEvent toIntegration(PasswordResetRequestedEvent event) {
+    public PasswordResetRequestedIntegrationEvent toIntegration(PasswordResetRequestedEvent event) {
         return new PasswordResetRequestedIntegrationEvent(
                 (UUID) event.getAggregateRootId(),
                 event.getExternalAuthId(),
