@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.commands.import_users.adapter.in.parser;
 
-import org.dxc.userservice.user.features.commands.import_users.application.UserImportRow;
+import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersCommand.UserImportRow;
 
 import java.util.List;
 

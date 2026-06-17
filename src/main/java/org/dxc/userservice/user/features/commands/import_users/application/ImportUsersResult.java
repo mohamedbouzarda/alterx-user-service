@@ -17,8 +17,19 @@ import java.util.UUID;
  *                  in file order
  */
 public record ImportUsersResult(
-        int                   total,
-        List<UUID>            succeeded,
+        int                    total,
+        List<UUID>             succeeded,
         List<ImportRowFailure> failed
 ) {
+
+    /**
+     * Describes a row that could not be imported.
+     *
+     * @param rowIndex 1-based row position in the source file
+     * @param reason   human-readable explanation (domain violation, duplicate email, etc.)
+     */
+    public record ImportRowFailure(
+            int    rowIndex,
+            String reason
+    ) {}
 }

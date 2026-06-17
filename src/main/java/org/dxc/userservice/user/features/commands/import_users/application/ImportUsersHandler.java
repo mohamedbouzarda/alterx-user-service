@@ -12,6 +12,8 @@ import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersCommand.UserImportRow;
+import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersResult.ImportRowFailure;
 import org.dxc.userservice.user.features.commands.import_users.application.port.in.IImportUsersHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
