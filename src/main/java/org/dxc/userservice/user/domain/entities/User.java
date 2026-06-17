@@ -216,9 +216,7 @@ public final class User extends AggregateRoot<UUID> {
      * @throws InvalidEntityStateTransitionException if user is already DELETED
      */
     public void delete() {
-        if (this.status == UserStatus.DELETED)
-            throw new InvalidEntityStateTransitionException(
-                    "User [" + this.id + "] is already DELETED.");
+        requireStatusNot("delete", UserStatus.DELETED);
         this.status = UserStatus.DELETED;
         raiseDomainEvents(new UserDeletedEvent(this.id, this.externalAuthId.value(), Instant.now()));
     }
@@ -304,6 +302,13 @@ public final class User extends AggregateRoot<UUID> {
             throw new InvalidEntityStateTransitionException(
                     "Operation [" + operation + "] requires status [" + required
                             + "] but current status is [" + this.status + "].");
+    }
+
+    private void requireStatusNot(String operation, UserStatus forbidden) {
+        if (this.status == forbidden)
+            throw new InvalidEntityStateTransitionException(
+                    "Operation [" + operation + "] cannot be applied when status is ["
+                            + forbidden + "].");
     }
 
     // =========================================================================
