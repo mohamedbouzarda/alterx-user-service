@@ -51,9 +51,7 @@ public interface UserMapper {
     default User toDomain(UserJpaEntity entity) {
         return User.reconstitute(
                 entity.getId(),
-                entity.getExternalAuthId() != null
-                        ? ExternalAuthId.of(entity.getExternalAuthId())
-                        : null,
+                ExternalAuthId.of(entity.getExternalAuthId()),
                 FirstName.of(entity.getFirstName()),
                 LastName.of(entity.getLastName()),
                 Email.of(entity.getEmail()),
