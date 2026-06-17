@@ -1,4 +1,4 @@
-package org.dxc.userservice.shared.infrastructure.transaction;
+package org.dxc.userservice.shared.config;
 
 import org.aopalliance.intercept.MethodInterceptor;
 import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;

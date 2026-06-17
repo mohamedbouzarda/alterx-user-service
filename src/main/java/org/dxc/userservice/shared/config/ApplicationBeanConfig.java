@@ -1,4 +1,4 @@
-package org.dxc.userservice.shared.infrastructure.config;
+package org.dxc.userservice.shared.config;
 
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.user.application.UserCreationService;
