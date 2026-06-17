@@ -15,6 +15,7 @@ import org.dxc.userservice.user.features.queries.get_users_by_role.application.p
 import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -93,20 +94,23 @@ public class UserReadJpaRepositoryAdapter
                 .build();
 
         if (predicate == null) {
-            // No filters — return all users as summary projections
-            List<UUID> ids = jpaRepository.findAll(pageable)
-                    .map(e -> e.getId())
-                    .toList();
-            return jpaRepository.findSummariesByIds(ids, pageable);
+            // No filters — single projection query, correct totalElements, no entity loading
+            return jpaRepository.findAllSummaries(pageable);
         }
 
-        // Two-phase query: first get matching IDs via QueryDSL predicate,
-        // then fetch projections for those IDs — avoids N+1 on roles collection.
-        List<UUID> matchingIds = jpaRepository.findAll(predicate, pageable)
+        // Phase 1: QueryDSL predicate gives correct pagination metadata and current-page entities
+        var entityPage = jpaRepository.findAll(predicate, pageable);
+
+        List<UUID> ids = entityPage.getContent().stream()
                 .map(e -> e.getId())
                 .toList();
 
-        return jpaRepository.findSummariesByIds(matchingIds, pageable);
+        if (ids.isEmpty())
+            return Page.empty(pageable);
+
+        // Phase 2: fetch projections for this page's IDs only — no re-pagination
+        List<IUserSummaryProjection> projections = jpaRepository.findSummariesByIds(ids);
+        return new PageImpl<>(projections, pageable, entityPage.getTotalElements());
     }
 
     // ── Shared helpers ────────────────────────────────────────────────────────

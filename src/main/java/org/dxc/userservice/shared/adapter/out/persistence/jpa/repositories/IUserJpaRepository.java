@@ -72,9 +72,19 @@ public interface IUserJpaRepository
                    u.status          AS status,
                    u.domainCreatedAt AS createdAt
             FROM UserJpaEntity u
+            """)
+    Page<IUserSummaryProjection> findAllSummaries(Pageable pageable);
+
+    @Query("""
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
+            FROM UserJpaEntity u
             WHERE u.id IN :ids
             """)
-    Page<IUserSummaryProjection> findSummariesByIds(
-            @Param("ids") List<UUID> ids,
-            Pageable pageable);
+    List<IUserSummaryProjection> findSummariesByIds(@Param("ids") List<UUID> ids);
 }
