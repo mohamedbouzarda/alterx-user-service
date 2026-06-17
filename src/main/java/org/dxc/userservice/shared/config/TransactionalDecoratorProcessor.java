@@ -21,8 +21,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li><strong>This processor (write commands)</strong> — wraps every
  *       {@link IVoidCommandHandler} and {@link IReturnCommandHandler} in a
  *       {@link org.springframework.transaction.support.TransactionTemplate} proxy.
- *       One transaction per command invocation. {@link IBulkCommandHandler} is
- *       deliberately excluded — it manages its own per-row isolation.</li>
+ *       One transaction per command invocation. {@link IBulkCommandHandler} and
+ *       {@code IEventDrivenHandler} are deliberately excluded — the former manages
+ *       its own per-row isolation; the latter performs no DB writes and must not
+ *       hold a connection open during blocking I/O.</li>
  *   <li><strong>{@link org.springframework.transaction.support.TransactionTemplate} in
  *       {@code ImportUsersHandler}</strong> — provides per-row transaction isolation
  *       for the import_users slice. Each row commits independently so a failure on

@@ -16,7 +16,10 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Repository
 @Transactional(readOnly = true)
@@ -52,8 +55,14 @@ public class FilterUsersJpaAdapter implements IFilterUsersReadModel {
         if (ids.isEmpty())
             return Page.empty(pageable);
 
-        List<IUserSummaryProjection> projections = jpaRepository.findSummariesByIds(ids);
-        return new PageImpl<>(projections, pageable, entityPage.getTotalElements());
+        Map<UUID, IUserSummaryProjection> byId = jpaRepository.findSummariesByIds(ids)
+                .stream()
+                .collect(Collectors.toMap(IUserSummaryProjection::getId, p -> p));
+        List<IUserSummaryProjection> ordered = ids.stream()
+                .map(byId::get)
+                .filter(Objects::nonNull)
+                .toList();
+        return new PageImpl<>(ordered, pageable, entityPage.getTotalElements());
     }
 
     private Pageable toPageable(PageQuery pageQuery) {

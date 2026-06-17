@@ -8,8 +8,6 @@ import org.dxc.userservice.shared.application.ports.out.OutboxEvent;
 import org.dxc.userservice.shared.domain.events.IDomainEvent;
 import org.dxc.userservice.user.adapter.out.messaging.integration.mapper.DomainEventToIntegrationEventMapper;
 import org.dxc.userservice.user.domain.events.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -42,8 +40,6 @@ import java.util.List;
  */
 @Component
 public class OutboxEventPublisher implements IEventPublisher {
-
-    private static final Logger log = LoggerFactory.getLogger(OutboxEventPublisher.class);
 
     private final IOutboxRepository outboxRepository;
     private final DomainEventToIntegrationEventMapper mapper;
@@ -88,11 +84,6 @@ public class OutboxEventPublisher implements IEventPublisher {
 
     private void publish(IDomainEvent event) {
         MappedEvent mapped = mapEvent(event);
-        if (mapped == null) {
-            log.warn("No mapping found for domain event: {}", event.getClass().getSimpleName());
-            return;
-        }
-
         try {
             String payload = objectMapper.writeValueAsString(mapped.payload());
 
@@ -127,7 +118,8 @@ public class OutboxEventPublisher implements IEventPublisher {
             case RoleAssignedEvent e           -> new MappedEvent(mapper.toIntegration(e), roleAssignedTopic);
             case RoleRevokedEvent e            -> new MappedEvent(mapper.toIntegration(e), roleRevokedTopic);
             case PasswordResetRequestedEvent e -> new MappedEvent(mapper.toIntegration(e), passwordResetRequestedTopic);
-            default                            -> null;
+            default -> throw new IllegalStateException(
+                    "No integration event mapping for domain event: " + event.getClass().getName());
         };
     }
 

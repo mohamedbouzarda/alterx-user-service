@@ -11,6 +11,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Scheduled job — polls unpublished outbox rows and sends them to Kafka.
@@ -58,25 +61,26 @@ public class KafkaOutboxPublisher {
         log.debug("Publishing {} outbox events to Kafka", pending.size());
 
         for (OutboxEvent event : pending) {
+            String topic = event.topic();
+            if (topic == null || topic.isBlank()) {
+                log.warn("Outbox event [{}] has no topic — skipping", event.id());
+                continue;
+            }
             try {
-                String topic = event.topic();
-                if (topic == null || topic.isBlank()) {
-                    log.warn("Outbox event [{}] has no topic — skipping", event.id());
-                    continue;
-                }
-
                 // Key = aggregateId — guarantees ordering per aggregate in Kafka partitions
                 kafkaTemplate.send(topic, event.aggregateId().toString(), event.payload())
-                        .thenAccept(result -> {
-                            outboxRepository.markPublished(event.id());
-                            log.debug("Published event [{}] to topic [{}]", event.id(), topic);
-                        })
-                        .exceptionally(ex -> {
-                            log.error("Failed to publish event [{}] to Kafka: {}",
-                                    event.id(), ex.getMessage());
-                            return null;
-                        });
+                        .get(10, TimeUnit.SECONDS);
+                outboxRepository.markPublished(event.id());
+                log.debug("Published event [{}] to topic [{}]", event.id(), topic);
 
+            } catch (TimeoutException e) {
+                log.error("Kafka send timed out for outbox event [{}] on topic [{}]", event.id(), topic);
+            } catch (ExecutionException e) {
+                log.error("Failed to publish outbox event [{}] to Kafka: {}",
+                        event.id(), e.getCause().getMessage());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.error("Interrupted while publishing outbox event [{}]", event.id());
             } catch (Exception e) {
                 log.error("Unexpected error publishing outbox event [{}]: {}",
                         event.id(), e.getMessage(), e);

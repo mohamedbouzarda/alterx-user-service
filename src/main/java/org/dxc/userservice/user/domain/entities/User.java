@@ -239,6 +239,7 @@ public final class User extends AggregateRoot<UUID> {
                               LastName newLastName,
                               PhoneNumber newPhone,
                               Birthday newBirthday) {
+        requireStatusNot("updateProfile", UserStatus.DELETED);
         boolean changed = false;
         if (newFirstName != null) { this.firstName = newFirstName; changed = true; }
         if (newLastName  != null) { this.lastName  = newLastName;  changed = true; }

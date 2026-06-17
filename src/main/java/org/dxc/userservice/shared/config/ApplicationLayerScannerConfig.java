@@ -1,6 +1,7 @@
 package org.dxc.userservice.shared.config;
 
 import org.dxc.userservice.shared.application.ports.in.IBulkCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IEventDrivenHandler;
 import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
 import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
 import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
@@ -17,7 +18,8 @@ import org.springframework.context.annotation.FilterType;
                         IVoidCommandHandler.class,
                         IReturnCommandHandler.class,
                         IQueryHandler.class,
-                        IBulkCommandHandler.class               // registered as bean, NOT transaction-wrapped
+                        IBulkCommandHandler.class,              // registered as bean, NOT transaction-wrapped
+                        IEventDrivenHandler.class               // registered as bean, NOT transaction-wrapped
                 }
         )
 )
