@@ -241,10 +241,12 @@ public final class User extends AggregateRoot<UUID> {
                               LastName newLastName,
                               PhoneNumber newPhone,
                               Birthday newBirthday) {
-        if (newFirstName != null) this.firstName = newFirstName;
-        if (newLastName != null) this.lastName = newLastName;
-        if (newPhone != null) this.phone = newPhone;
-        if (newBirthday != null) this.birthday = newBirthday;
+        boolean changed = false;
+        if (newFirstName != null) { this.firstName = newFirstName; changed = true; }
+        if (newLastName  != null) { this.lastName  = newLastName;  changed = true; }
+        if (newPhone     != null) { this.phone     = newPhone;     changed = true; }
+        if (newBirthday  != null) { this.birthday  = newBirthday;  changed = true; }
+        if (!changed) return;
 
         raiseDomainEvents(new UserUpdatedEvent(
                 this.id,

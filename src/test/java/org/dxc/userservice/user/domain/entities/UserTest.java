@@ -245,8 +245,8 @@ class UserTest {
         }
 
         @Test
-        @DisplayName("should leave all fields unchanged and still raise UserUpdatedEvent when all arguments are null")
-        void should_leave_all_fields_unchanged_and_raise_user_updated_event_when_all_args_are_null() {
+        @DisplayName("should leave all fields unchanged and raise no event when all arguments are null")
+        void should_leave_all_fields_unchanged_and_raise_no_event_when_all_args_are_null() {
             User sut = reconstituteActiveUser();
 
             sut.updateProfile(null, null, null, null);
@@ -255,8 +255,7 @@ class UserTest {
             assertThat(sut.getLastName()).isEqualTo(LAST_NAME);
             assertThat(sut.getPhone()).isEqualTo(PHONE);
             assertThat(sut.getBirthday()).isEqualTo(BIRTHDAY);
-            assertThat(sut.pullDomainEvents()).hasSize(1)
-                    .first().isInstanceOf(UserUpdatedEvent.class);
+            assertThat(sut.pullDomainEvents()).isEmpty();
         }
 
         @Test
