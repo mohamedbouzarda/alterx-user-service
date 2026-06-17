@@ -1,8 +1,8 @@
 package org.dxc.userservice.user.features.commands.send_keycloak_action_email.adapter.in.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.dxc.userservice.user.adapter.out.messaging.integration.events.PasswordResetRequestedIntegrationEvent;
-import org.dxc.userservice.user.adapter.out.messaging.integration.events.UserCreatedIntegrationEvent;
+import org.dxc.userservice.shared.messaging.events.integration.PasswordResetRequestedIntegrationEvent;
+import org.dxc.userservice.shared.messaging.events.integration.UserCreatedIntegrationEvent;
 import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.dxc.userservice.user.features.commands.send_keycloak_action_email.application.SendAccountSetupEmailCommand;
 import org.dxc.userservice.user.features.commands.send_keycloak_action_email.application.port.in.ISendAccountSetupEmailHandler;

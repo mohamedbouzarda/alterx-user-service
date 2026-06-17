@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.adapter.out.messaging.integration.mapper;
 
-import org.dxc.userservice.user.adapter.out.messaging.integration.events.*;
+import org.dxc.userservice.shared.messaging.events.integration.*;
 import org.dxc.userservice.user.domain.events.*;
 import org.springframework.stereotype.Component;
 

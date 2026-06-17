@@ -1,4 +1,4 @@
-package org.dxc.userservice.user.adapter.out.messaging.integration.events;
+package org.dxc.userservice.shared.messaging.events.integration;
 
 import java.time.Instant;
 import java.time.LocalDate;
