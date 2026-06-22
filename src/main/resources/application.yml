@@ -121,12 +121,21 @@ resilience4j:
         wait-duration-in-open-state: 15s
         permitted-number-of-calls-in-half-open-state: 3
         automatic-transition-from-open-to-half-open-enabled: true
+      org-service_findTeamsByIds:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
   retry:
     instances:
       org-service:
         max-attempts: 3
         wait-duration: 500ms
       org-service_findTeamById:
+        max-attempts: 2
+        wait-duration: 500ms
+      org-service_findTeamsByIds:
         max-attempts: 2
         wait-duration: 500ms
   ratelimiter:
@@ -137,6 +146,10 @@ resilience4j:
         timeout-duration: 0
       org-service_findTeamById:
         limit-for-period: 50
+        limit-refresh-period: 1s
+        timeout-duration: 500ms
+      org-service_findTeamsByIds:
+        limit-for-period: 20
         limit-refresh-period: 1s
         timeout-duration: 500ms
 
