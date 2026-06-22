@@ -1,5 +1,6 @@
 package org.dxc.userservice.shared.adapter.out.client;
 
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.shared.query.dtos.TeamResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,4 +17,7 @@ public interface TeamServiceOpenfeignClient {
 
     @GetMapping("/api/v1/teams/by-ids")
     List<TeamResponse> getTeamsByIds(@RequestParam("ids") List<String> ids);
+
+    @GetMapping("/api/v1/teams/{teamId}/hierarchy")
+    TeamHierarchyResponse getTeamHierarchy(@PathVariable("teamId") String teamId);
 }

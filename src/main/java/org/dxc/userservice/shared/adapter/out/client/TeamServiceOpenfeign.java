@@ -9,6 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -17,8 +19,9 @@ import java.util.Optional;
 public class TeamServiceOpenfeign implements ITeamService {
 
     private static final Logger log = LoggerFactory.getLogger(TeamServiceOpenfeign.class);
-    private static final String FIND_BY_ID_RESILIENCE = "org-service_findTeamById";
-    private static final String FIND_BY_IDS_RESILIENCE = "org-service_findTeamsByIds";
+    private static final String FIND_BY_ID_RESILIENCE   = "org-service_findTeamById";
+    private static final String FIND_BY_IDS_RESILIENCE  = "org-service_findTeamsByIds";
+    private static final String GET_HIERARCHY_RESILIENCE = "org-service_getTeamHierarchy";
 
     private final TeamServiceOpenfeignClient client;
 
@@ -53,5 +56,19 @@ public class TeamServiceOpenfeign implements ITeamService {
         log.warn("org-service unavailable for batch teamIds {} — returning empty list. Cause: {}",
                 ids, ex.getMessage());
         return Collections.emptyList();
+    }
+
+    @Override
+    @CircuitBreaker(name = GET_HIERARCHY_RESILIENCE, fallbackMethod = "getTeamHierarchyFallback")
+    @Retry(name = GET_HIERARCHY_RESILIENCE)
+    @RateLimiter(name = GET_HIERARCHY_RESILIENCE)
+    public Optional<TeamHierarchyResponse> getTeamHierarchy(String teamId) {
+        return Optional.ofNullable(client.getTeamHierarchy(teamId));
+    }
+
+    public Optional<TeamHierarchyResponse> getTeamHierarchyFallback(String teamId, Throwable ex) {
+        log.warn("org-service unavailable for hierarchy of teamId [{}] — returning empty. Cause: {}",
+                teamId, ex.getMessage());
+        return Optional.empty();
     }
 }

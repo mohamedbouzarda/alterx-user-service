@@ -91,4 +91,7 @@ public interface IUserJpaRepository
             WHERE u.id IN :ids
             """)
     List<IUserSummaryProjection> findSummariesByIds(@Param("ids") List<UUID> ids);
+
+    @Query("SELECT u.teamId FROM UserJpaEntity u WHERE u.id = :userId")
+    Optional<UUID> findTeamIdByUserId(@Param("userId") UUID userId);
 }

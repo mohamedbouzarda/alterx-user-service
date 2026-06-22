@@ -1,5 +1,6 @@
 package org.dxc.userservice.shared.application.ports.out;
 
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.shared.query.dtos.TeamResponse;
 
 import java.util.List;
@@ -16,4 +17,5 @@ import java.util.Optional;
 public interface ITeamService {
     Optional<TeamResponse> findTeamById(String teamId);
     List<TeamResponse> findTeamsByIds(List<String> ids);
+    Optional<TeamHierarchyResponse> getTeamHierarchy(String teamId);
 }
