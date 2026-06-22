@@ -93,6 +93,9 @@ public class UserJpaEntity extends BaseJpaEntity {
     @Column(name = "domain_created_at", nullable = false, updatable = false)
     private Instant domainCreatedAt;
 
+    @Column(name = "team_id", nullable = true)
+    private UUID teamId;
+
     /**
      * Roles stored in join table {@code user_roles} via {@code @ElementCollection}.
      * {@code @Builder.Default} ensures an empty {@link HashSet} is used when the

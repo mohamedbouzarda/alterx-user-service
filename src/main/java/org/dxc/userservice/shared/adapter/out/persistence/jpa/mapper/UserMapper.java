@@ -36,6 +36,7 @@ public interface UserMapper {
     @Mapping(target = "status", source = "status")
     @Mapping(target = "roles", source = "roles")
     @Mapping(target = "domainCreatedAt", source = "createdAt")
+    @Mapping(target = "teamId", source = "teamId", qualifiedByName = "teamIdToUuid")
     UserJpaEntity toJpaEntity(User user);
 
     // =========================================================================
@@ -59,7 +60,8 @@ public interface UserMapper {
                 Birthday.of(entity.getBirthday()),
                 entity.getStatus(),
                 entity.getRoles(),
-                entity.getDomainCreatedAt()
+                entity.getDomainCreatedAt(),
+                entity.getTeamId() != null ? TeamId.of(entity.getTeamId()) : null
         );
     }
 
@@ -95,5 +97,10 @@ public interface UserMapper {
     @Named("birthdayToLocalDate")
     default java.time.LocalDate birthdayToLocalDate(Birthday birthday) {
         return birthday != null ? birthday.value() : null;
+    }
+
+    @Named("teamIdToUuid")
+    default java.util.UUID teamIdToUuid(TeamId teamId) {
+        return teamId != null ? teamId.value() : null;
     }
 }
