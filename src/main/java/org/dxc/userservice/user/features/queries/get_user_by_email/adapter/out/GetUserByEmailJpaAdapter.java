@@ -35,7 +35,9 @@ public class GetUserByEmailJpaAdapter implements IGetUserByEmailReadModel {
                 e.getBirthday(),
                 e.getStatus(),
                 e.getRoles(),
-                e.getDomainCreatedAt()
+                e.getDomainCreatedAt(),
+                e.getTeamId(),
+                null
         );
     }
 }

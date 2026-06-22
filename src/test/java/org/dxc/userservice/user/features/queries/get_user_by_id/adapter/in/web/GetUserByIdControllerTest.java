@@ -58,7 +58,9 @@ class GetUserByIdControllerTest extends AbstractControllerTest {
                 LocalDate.of(1990, 5, 15),
                 UserStatus.ACTIVE,
                 Set.of(UserRole.ADMIN),
-                Instant.parse("2024-01-10T09:00:00Z")
+                Instant.parse("2024-01-10T09:00:00Z"),
+                null,
+                null
         );
     }
 

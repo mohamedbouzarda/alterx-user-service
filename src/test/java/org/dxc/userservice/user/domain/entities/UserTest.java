@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("User Aggregate Root")
 class UserTest {
 
-    // ── Shared fixtures ───────────────────────────────────────────────────────
+    // â”€â”€ Shared fixtures â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private static final FirstName FIRST_NAME = FirstName.of("Fatima");
     private static final LastName LAST_NAME = LastName.of("Zahrae");
@@ -47,14 +47,14 @@ class UserTest {
         return User.reconstitute(
                 UUID.randomUUID(), EXT_ID,
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now());
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null);
     }
 
     private static User reconstituteInactiveUser() {
         return User.reconstitute(
                 UUID.randomUUID(), EXT_ID,
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.INACTIVE, Set.of(), Instant.now());
+                UserStatus.INACTIVE, Set.of(), Instant.now(), null);
     }
 
     // =========================================================================
@@ -62,7 +62,7 @@ class UserTest {
     // =========================================================================
 
     @Nested
-    @DisplayName("createUserBuilder().build() — construction")
+    @DisplayName("createUserBuilder().build() â€” construction")
     class WhenUserIsCreatedViaBuilder {
 
         private User sut;
@@ -123,7 +123,7 @@ class UserTest {
     // =========================================================================
 
     @Nested
-    @DisplayName("reconstitute() — restoration from persistence")
+    @DisplayName("reconstitute() â€” restoration from persistence")
     class WhenUserIsReconstituted {
 
         @Test
@@ -133,7 +133,7 @@ class UserTest {
             Instant created = Instant.now();
 
             User sut = User.reconstitute(id, EXT_ID, FIRST_NAME, LAST_NAME,
-                    EMAIL, PHONE, BIRTHDAY, UserStatus.INACTIVE, Set.of(UserRole.ADMIN), created);
+                    EMAIL, PHONE, BIRTHDAY, UserStatus.INACTIVE, Set.of(UserRole.ADMIN), created, null);
 
             assertThat(sut.getId()).isEqualTo(id);
             assertThat(sut.getExternalAuthId()).isEqualTo(EXT_ID);
@@ -227,7 +227,7 @@ class UserTest {
             FirstName newFirstName = FirstName.of("Nadia");
             PhoneNumber newPhone = PhoneNumber.of("+212700000001");
 
-            sut.updateProfile(newFirstName, null, newPhone, null);
+            sut.updateProfile(newFirstName, null, newPhone, null, null);
 
             assertThat(sut.getFirstName()).isEqualTo(newFirstName);
             assertThat(sut.getLastName()).isEqualTo(LAST_NAME);   // unchanged
@@ -249,7 +249,7 @@ class UserTest {
         void should_leave_all_fields_unchanged_and_raise_no_event_when_all_args_are_null() {
             User sut = reconstituteActiveUser();
 
-            sut.updateProfile(null, null, null, null);
+            sut.updateProfile(null, null, null, null, null);
 
             assertThat(sut.getFirstName()).isEqualTo(FIRST_NAME);
             assertThat(sut.getLastName()).isEqualTo(LAST_NAME);
@@ -267,7 +267,7 @@ class UserTest {
             PhoneNumber newPhone = PhoneNumber.of("+33612345678");
             Birthday newBirthday = Birthday.of(LocalDate.of(1998, 7, 20));
 
-            sut.updateProfile(newFirst, newLast, newPhone, newBirthday);
+            sut.updateProfile(newFirst, newLast, newPhone, newBirthday, null);
 
             assertThat(sut.getFirstName()).isEqualTo(newFirst);
             assertThat(sut.getLastName()).isEqualTo(newLast);
@@ -305,7 +305,7 @@ class UserTest {
         void should_throw_when_user_already_holds_the_role() {
             User sut = User.reconstitute(
                     UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                    UserStatus.ACTIVE, Set.of(UserRole.ADMIN), Instant.now());
+                    UserStatus.ACTIVE, Set.of(UserRole.ADMIN), Instant.now(), null);
 
             assertThatThrownBy(() -> sut.assignRole(UserRole.ADMIN))
                     .isInstanceOf(InvalidEntityStateTransitionException.class)
@@ -336,7 +336,7 @@ class UserTest {
         void should_remove_role_and_raise_role_revoked_event_when_user_holds_the_role() {
             User sut = User.reconstitute(
                     UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                    UserStatus.ACTIVE, Set.of(UserRole.TEAM_LEAD), Instant.now());
+                    UserStatus.ACTIVE, Set.of(UserRole.TEAM_LEAD), Instant.now(), null);
 
             sut.revokeRole(UserRole.TEAM_LEAD);
 
@@ -408,7 +408,7 @@ class UserTest {
             User sut = reconstituteInactiveUser();
             sut.activate();
             sut.assignRole(UserRole.ADMIN);
-            sut.updateProfile(FirstName.of("Houda"), null, null, null);
+            sut.updateProfile(FirstName.of("Houda"), null, null, null, null);
 
             List<IDomainEvent> events = sut.pullDomainEvents();
 
@@ -419,12 +419,12 @@ class UserTest {
         }
 
         @Test
-        @DisplayName("should return an empty list on a second pull — events are cleared after first pull")
+        @DisplayName("should return an empty list on a second pull â€” events are cleared after first pull")
         void should_return_empty_list_on_second_pull_after_events_are_cleared() {
             User sut = reconstituteInactiveUser();
             sut.activate();
 
-            sut.pullDomainEvents(); // first pull — clears the store
+            sut.pullDomainEvents(); // first pull â€” clears the store
 
             assertThat(sut.pullDomainEvents()).isEmpty();
         }

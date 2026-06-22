@@ -82,7 +82,7 @@ class DeleteUserHandlerTest {
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
                 status,
                 Set.of(),
-                Instant.now()
+                Instant.now(), null
         );
     }
 

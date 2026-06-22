@@ -1,7 +1,9 @@
 package org.dxc.userservice.user.features.commands.create_user.application;
 
 import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.shared.application.ports.out.ITeamService;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Birthday;
@@ -10,12 +12,14 @@ import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.domain.valueobjects.TeamId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,6 +36,7 @@ class CreateUserHandlerTest {
     private IUserRepository       userRepository;
     private IIdentityProviderPort identityProviderPort;
     private IEventPublisher       eventPublisher;
+    private ITeamService          teamService;
     private CreateUserHandler     sut;
 
     private static final FirstName   FIRST_NAME = FirstName.of("Fatima");
@@ -39,17 +44,19 @@ class CreateUserHandlerTest {
     private static final Email       EMAIL      = Email.of("fatima@dxc.com");
     private static final PhoneNumber PHONE      = PhoneNumber.of("+212600000000");
     private static final Birthday    BIRTHDAY   = Birthday.of(LocalDate.of(1995, 6, 15));
+    private static final TeamId      TEAM_ID    = TeamId.of(UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc"));
 
     @BeforeEach
     void setUp() {
         userRepository       = mock(IUserRepository.class);
         identityProviderPort = mock(IIdentityProviderPort.class);
         eventPublisher       = mock(IEventPublisher.class);
-        sut = new CreateUserHandler(userRepository, identityProviderPort, eventPublisher);
+        teamService          = mock(ITeamService.class);
+        sut = new CreateUserHandler(userRepository, identityProviderPort, eventPublisher, teamService);
     }
 
     private CreateUserCommand validCommand() {
-        return new CreateUserCommand(FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY);
+        return new CreateUserCommand(FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY, null);
     }
 
     @Nested
@@ -131,6 +138,86 @@ class CreateUserHandlerTest {
         @DisplayName("should propagate the exception without wrapping")
         void should_propagate_exception() {
             assertThatThrownBy(() -> sut.handle(validCommand())).isSameAs(IDP_ERROR);
+        }
+    }
+
+    @Nested
+    @DisplayName("When teamId is provided")
+    class WhenTeamIdIsProvided {
+
+        private final CreateUserCommand commandWithTeam =
+                new CreateUserCommand(FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY, TEAM_ID);
+
+        @BeforeEach
+        void stub() {
+            when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
+            when(identityProviderPort.createUser(any(), any(), any()))
+                    .thenReturn(ExternalAuthId.of(UUID.randomUUID().toString()));
+        }
+
+        @Test
+        @DisplayName("should verify the team exists via teamService before saving")
+        void should_verify_team_exists_when_team_id_is_provided() {
+            when(teamService.findTeamById(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.of(new org.dxc.userservice.shared.query.dtos.TeamResponse(
+                            TEAM_ID.value(), "Engineering", UUID.randomUUID(), java.time.Instant.now())));
+
+            sut.handle(commandWithTeam);
+
+            verify(teamService).findTeamById(TEAM_ID.value().toString());
+        }
+
+        @Test
+        @DisplayName("should save the user when teamId is valid")
+        void should_save_user_when_team_is_found() {
+            when(teamService.findTeamById(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.of(new org.dxc.userservice.shared.query.dtos.TeamResponse(
+                            TEAM_ID.value(), "Engineering", UUID.randomUUID(), java.time.Instant.now())));
+
+            sut.handle(commandWithTeam);
+
+            verify(userRepository).save(any());
+        }
+
+        @Test
+        @DisplayName("should throw ResourceNotFoundException when the team does not exist")
+        void should_throw_when_team_is_not_found() {
+            when(teamService.findTeamById(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> sut.handle(commandWithTeam))
+                    .isInstanceOf(ResourceNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("should never save when the team is not found")
+        void should_never_save_when_team_is_not_found() {
+            when(teamService.findTeamById(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.empty());
+
+            try { sut.handle(commandWithTeam); } catch (ResourceNotFoundException ignored) {}
+
+            verify(userRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("When teamId is null")
+    class WhenTeamIdIsNull {
+
+        @BeforeEach
+        void stub() {
+            when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
+            when(identityProviderPort.createUser(any(), any(), any()))
+                    .thenReturn(ExternalAuthId.of(UUID.randomUUID().toString()));
+        }
+
+        @Test
+        @DisplayName("should never call teamService when teamId is null")
+        void should_not_call_team_service_when_team_id_is_null() {
+            sut.handle(validCommand());
+
+            verify(teamService, never()).findTeamById(any());
         }
     }
 }

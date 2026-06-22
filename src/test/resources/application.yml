@@ -72,6 +72,11 @@ KEYCLOAK_REALM: test
 KEYCLOAK_ADMIN_CLIENT_ID: test-client
 KEYCLOAK_ADMIN_CLIENT_SECRET: test-secret
 
+feign:
+  clients:
+    org-service:
+      url: http://localhost:8083
+
 logging:
   level:
     root: WARN

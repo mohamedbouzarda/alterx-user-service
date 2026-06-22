@@ -52,7 +52,8 @@ class CreateUserControllerTest extends AbstractControllerTest {
                 "Durand",
                 "alice.durand@example.com",
                 "+33612345678",
-                LocalDate.of(1990, 5, 15)
+                LocalDate.of(1990, 5, 15),
+                null
         );
     }
 
@@ -102,7 +103,7 @@ class CreateUserControllerTest extends AbstractControllerTest {
                     "Durand",
                     "alice@example.com",
                     "+33612345678",
-                    LocalDate.of(1990, 5, 15));
+                    LocalDate.of(1990, 5, 15), null);
 
             mockMvc.perform(post("/api/v1/users")
                             .with(adminJwt())
@@ -123,7 +124,7 @@ class CreateUserControllerTest extends AbstractControllerTest {
                     "  ",
                     "alice@example.com",
                     "+33612345678",
-                    LocalDate.of(1990, 5, 15));
+                    LocalDate.of(1990, 5, 15), null);
 
             mockMvc.perform(post("/api/v1/users")
                             .with(adminJwt())
@@ -143,7 +144,7 @@ class CreateUserControllerTest extends AbstractControllerTest {
                     "Durand",
                     "",
                     "+33612345678",
-                    LocalDate.of(1990, 5, 15));
+                    LocalDate.of(1990, 5, 15), null);
 
             mockMvc.perform(post("/api/v1/users")
                             .with(adminJwt())
@@ -163,7 +164,7 @@ class CreateUserControllerTest extends AbstractControllerTest {
                     "Durand",
                     "alice@example.com",
                     "",
-                    LocalDate.of(1990, 5, 15));
+                    LocalDate.of(1990, 5, 15), null);
 
             mockMvc.perform(post("/api/v1/users")
                             .with(adminJwt())
@@ -207,7 +208,7 @@ class CreateUserControllerTest extends AbstractControllerTest {
                     "Durand",
                     "alice@example.com",
                     "+33612345678",
-                    LocalDate.now().plusDays(1));
+                    LocalDate.now().plusDays(1), null);
 
             mockMvc.perform(post("/api/v1/users")
                             .with(adminJwt())
@@ -242,7 +243,7 @@ class CreateUserControllerTest extends AbstractControllerTest {
                     "Durand",
                     "not-an-email",       // passes @NotBlank/@Size, fails Email.of()
                     "+33612345678",
-                    LocalDate.of(1990, 5, 15));
+                    LocalDate.of(1990, 5, 15), null);
 
             mockMvc.perform(post("/api/v1/users")
                             .with(adminJwt())

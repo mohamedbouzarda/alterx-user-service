@@ -51,9 +51,9 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
 
     private User buildActiveUser() {
         return User.reconstitute(
-                UUID.randomUUID(), null,
+                UUID.randomUUID(), ExternalAuthId.of(UUID.randomUUID().toString()),
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now()
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null
         );
     }
 
@@ -104,12 +104,12 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
     @DisplayName("should persist roles and retrieve them correctly")
     void should_persist_roles_and_retrieve_them() {
         User user = User.reconstitute(
-                UUID.randomUUID(), null,
+                UUID.randomUUID(), ExternalAuthId.of(UUID.randomUUID().toString()),
                 FIRST_NAME, LAST_NAME,
                 Email.of("roles@dxc.com"),
                 PHONE, BIRTHDAY,
                 UserStatus.ACTIVE, Set.of(UserRole.ADMIN, UserRole.CHANGE_LEAD),
-                Instant.now()
+                Instant.now(), null
         );
 
         sut.save(user);
@@ -129,7 +129,7 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
                 FIRST_NAME, LAST_NAME,
                 Email.of("extauth@dxc.com"),
                 PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now()
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null
         );
 
         sut.save(user);

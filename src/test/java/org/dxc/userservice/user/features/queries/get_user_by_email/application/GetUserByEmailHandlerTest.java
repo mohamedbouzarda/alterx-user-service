@@ -43,7 +43,9 @@ class GetUserByEmailHandlerTest {
             LocalDate.of(1995, 6, 15),
             UserStatus.ACTIVE,
             Set.of(),
-            Instant.now()
+            Instant.EPOCH,
+            null,
+            null
     );
 
     @BeforeEach

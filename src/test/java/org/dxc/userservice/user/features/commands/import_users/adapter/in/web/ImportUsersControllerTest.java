@@ -56,9 +56,9 @@ class ImportUsersControllerTest extends AbstractControllerTest {
     // ── Fixtures ──────────────────────────────────────────────────────────────
 
     private static final String VALID_CSV = """
-            firstName,lastName,email,phone,birthday
-            Alice,Durand,alice@example.com,+33612345678,1990-05-15
-            Bob,Martin,bob@example.com,+33698765432,1985-03-20
+            firstName,lastName,email,phone,birthday,teamId
+            Alice,Durand,alice@example.com,+33612345678,1990-05-15,
+            Bob,Martin,bob@example.com,+33698765432,1985-03-20,
             """;
 
     private static final String VALID_JSON = """
@@ -197,10 +197,10 @@ class ImportUsersControllerTest extends AbstractControllerTest {
         void should_return_400_when_row_count_exceeds_limit() throws Exception {
             // Build a CSV with 501 data rows (default limit is 500)
             StringBuilder csv = new StringBuilder(
-                    "firstName,lastName,email,phone,birthday\n");
+                    "firstName,lastName,email,phone,birthday,teamId\n");
             for (int i = 1; i <= 501; i++) {
                 csv.append("Alice,Durand,alice").append(i)
-                   .append("@example.com,+33612345678,1990-05-15\n");
+                   .append("@example.com,+33612345678,1990-05-15,\n");
             }
 
             mockMvc.perform(multipart("/api/v1/users/import")

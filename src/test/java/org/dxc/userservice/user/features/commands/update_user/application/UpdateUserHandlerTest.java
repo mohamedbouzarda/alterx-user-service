@@ -2,7 +2,9 @@ package org.dxc.userservice.user.features.commands.update_user.application;
 
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.shared.application.ports.out.ITeamService;
 import org.dxc.userservice.shared.domain.events.IDomainEvent;
+import org.dxc.userservice.shared.query.dtos.TeamResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.enums.UserStatus;
@@ -13,6 +15,7 @@ import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.domain.valueobjects.TeamId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -43,10 +46,11 @@ class UpdateUserHandlerTest {
     // Collaborateurs & SUT
     // =========================================================================
 
-    private IUserRepository     userRepository;
+    private IUserRepository       userRepository;
     private IIdentityProviderPort identityProviderPort;
-    private IEventPublisher     eventPublisher;
-    private UpdateUserHandler   sut;
+    private IEventPublisher       eventPublisher;
+    private ITeamService          teamService;
+    private UpdateUserHandler     sut;
 
     // =========================================================================
     // Fixtures partagées
@@ -55,6 +59,8 @@ class UpdateUserHandlerTest {
     private static final UUID           USER_ID          = UUID.randomUUID();
     private static final ExternalAuthId EXTERNAL_AUTH_ID =
             ExternalAuthId.of(UUID.randomUUID().toString());
+    private static final TeamId         TEAM_ID          =
+            TeamId.of(UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd"));
 
     // Valeurs originales stockées dans l'agrégat
     private static final FirstName   FIRST_NAME = FirstName.of("Fatima");
@@ -74,7 +80,8 @@ class UpdateUserHandlerTest {
         userRepository       = mock(IUserRepository.class);
         identityProviderPort = mock(IIdentityProviderPort.class);
         eventPublisher       = mock(IEventPublisher.class);
-        sut = new UpdateUserHandler(userRepository, identityProviderPort, eventPublisher);
+        teamService          = mock(ITeamService.class);
+        sut = new UpdateUserHandler(userRepository, identityProviderPort, eventPublisher, teamService);
     }
 
     private User reconstituteActiveUser() {
@@ -84,7 +91,8 @@ class UpdateUserHandlerTest {
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
                 UserStatus.ACTIVE,
                 Set.of(),
-                Instant.now()
+                Instant.now(),
+                null
         );
     }
 
@@ -98,7 +106,7 @@ class UpdateUserHandlerTest {
 
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
-                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY
+                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY, null
         );
 
         @BeforeEach
@@ -166,7 +174,7 @@ class UpdateUserHandlerTest {
         // firstName = null, lastName = null → condition (firstName != null || lastName != null) is FALSE
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
-                null, null, NEW_PHONE, NEW_BIRTHDAY
+                null, null, NEW_PHONE, NEW_BIRTHDAY, null
         );
 
         @BeforeEach
@@ -211,7 +219,7 @@ class UpdateUserHandlerTest {
         // lastName = null but firstName != null → condition is TRUE
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
-                NEW_FIRST_NAME, null, null, null
+                NEW_FIRST_NAME, null, null, null, null
         );
 
         @BeforeEach
@@ -255,7 +263,7 @@ class UpdateUserHandlerTest {
 
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
-                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY
+                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY, null
         );
 
         @Test
@@ -287,6 +295,79 @@ class UpdateUserHandlerTest {
             try { sut.handle(command); } catch (ResourceNotFoundException ignored) {}
 
             verify(eventPublisher, never()).publishAll(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("When teamId is provided")
+    class WhenTeamIdIsProvided {
+
+        private final UpdateUserCommand commandWithTeam = new UpdateUserCommand(
+                USER_ID,
+                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY, TEAM_ID
+        );
+
+        @BeforeEach
+        void stubFindById() {
+            when(userRepository.findById(USER_ID))
+                    .thenReturn(Optional.of(reconstituteActiveUser()));
+        }
+
+        @Test
+        @DisplayName("should verify the team exists via teamService when teamId is provided")
+        void should_call_team_service_when_team_id_is_provided() {
+            when(teamService.findTeamById(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.of(new TeamResponse(TEAM_ID.value(), "Engineering",
+                            UUID.randomUUID(), Instant.now())));
+
+            sut.handle(commandWithTeam);
+
+            verify(teamService).findTeamById(TEAM_ID.value().toString());
+        }
+
+        @Test
+        @DisplayName("should throw ResourceNotFoundException when the team does not exist")
+        void should_throw_when_team_is_not_found() {
+            when(teamService.findTeamById(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> sut.handle(commandWithTeam))
+                    .isInstanceOf(ResourceNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("should never save when the team is not found")
+        void should_never_save_when_team_is_not_found() {
+            when(teamService.findTeamById(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.empty());
+
+            try { sut.handle(commandWithTeam); } catch (ResourceNotFoundException ignored) {}
+
+            verify(userRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("When teamId is null — no team service call")
+    class WhenTeamIdIsNull {
+
+        private final UpdateUserCommand commandNoTeam = new UpdateUserCommand(
+                USER_ID,
+                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY, null
+        );
+
+        @BeforeEach
+        void stubFindById() {
+            when(userRepository.findById(USER_ID))
+                    .thenReturn(Optional.of(reconstituteActiveUser()));
+        }
+
+        @Test
+        @DisplayName("should never call teamService when teamId is null")
+        void should_not_call_team_service_when_team_id_is_null() {
+            sut.handle(commandNoTeam);
+
+            verify(teamService, never()).findTeamById(any());
         }
     }
 }

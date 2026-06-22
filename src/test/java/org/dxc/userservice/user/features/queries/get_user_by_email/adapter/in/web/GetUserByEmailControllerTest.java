@@ -57,7 +57,9 @@ class GetUserByEmailControllerTest extends AbstractControllerTest {
                 LocalDate.of(1990, 5, 15),
                 UserStatus.ACTIVE,
                 Set.of(UserRole.CHANGE_LEAD),
-                Instant.parse("2024-03-01T08:00:00Z")
+                Instant.parse("2024-03-01T08:00:00Z"),
+                null,
+                null
         );
     }
 

@@ -132,6 +132,46 @@ class JsonUserFileParserTest {
             assertThat(rows).hasSize(1);
             assertThat(rows.get(0).firstName()).isEqualTo("Alice");
         }
+
+        @Test
+        @DisplayName("should parse teamId when provided as a valid UUID string")
+        void should_parse_team_id_when_provided() {
+            String teamId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+            String json = """
+                    [{"firstName":"Alice","lastName":"Durand","email":"alice@example.com",
+                      "phone":"+33612345678","birthday":"1990-05-15","teamId":"%s"}]
+                    """.formatted(teamId);
+
+            UserImportRow row = sut.parse(bytes(json)).get(0);
+
+            assertThat(row.teamId()).isEqualTo(teamId);
+        }
+
+        @Test
+        @DisplayName("should set teamId to null when the field is absent from the JSON object")
+        void should_set_team_id_to_null_when_absent() {
+            String json = """
+                    [{"firstName":"Alice","lastName":"Durand","email":"alice@example.com",
+                      "phone":"+33612345678","birthday":"1990-05-15"}]
+                    """;
+
+            UserImportRow row = sut.parse(bytes(json)).get(0);
+
+            assertThat(row.teamId()).isNull();
+        }
+
+        @Test
+        @DisplayName("should set teamId to null when the field is explicitly null")
+        void should_set_team_id_to_null_when_explicit_null() {
+            String json = """
+                    [{"firstName":"Alice","lastName":"Durand","email":"alice@example.com",
+                      "phone":"+33612345678","birthday":"1990-05-15","teamId":null}]
+                    """;
+
+            UserImportRow row = sut.parse(bytes(json)).get(0);
+
+            assertThat(row.teamId()).isNull();
+        }
     }
 
     // =========================================================================

@@ -1,6 +1,7 @@
 package org.dxc.userservice.user.features.queries.get_user_by_id.application;
 
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.ports.out.ITeamService;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.get_user_by_id.application.port.out.IGetUserByIdReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.when;
 class GetUserByIdHandlerTest {
 
     private IGetUserByIdReadModel readModel;
+    private ITeamService          teamService;
     private GetUserByIdHandler    sut;
 
     private static final UUID USER_ID = UUID.randomUUID();
@@ -38,13 +40,16 @@ class GetUserByIdHandlerTest {
             LocalDate.of(1995, 6, 15),
             UserStatus.ACTIVE,
             Set.of(),
-            Instant.now()
+            Instant.EPOCH,
+            null,
+            null
     );
 
     @BeforeEach
     void setUp() {
-        readModel = mock(IGetUserByIdReadModel.class);
-        sut = new GetUserByIdHandler(readModel);
+        readModel   = mock(IGetUserByIdReadModel.class);
+        teamService = mock(ITeamService.class);
+        sut = new GetUserByIdHandler(readModel, teamService);
     }
 
     @Nested
@@ -61,7 +66,7 @@ class GetUserByIdHandlerTest {
         void should_return_response_when_user_exists() {
             UserDetailResponse result = sut.handle(new GetUserByIdQuery(USER_ID));
 
-            assertThat(result).isSameAs(RESPONSE);
+            assertThat(result).isEqualTo(RESPONSE);
         }
 
         @Test

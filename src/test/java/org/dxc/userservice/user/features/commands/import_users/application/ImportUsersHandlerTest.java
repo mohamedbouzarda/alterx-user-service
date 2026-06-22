@@ -58,7 +58,7 @@ class ImportUsersHandlerTest {
     // ── Fixtures ──────────────────────────────────────────────────────────────
 
     private static UserImportRow validRow(int index, String email) {
-        return new UserImportRow(index, "Alice", "Durand", email, "+33612345678", "1990-05-15");
+        return new UserImportRow(index, "Alice", "Durand", email, "+33612345678", "1990-05-15", null);
     }
 
     private static ImportUsersCommand commandWith(UserImportRow... rows) {
@@ -249,7 +249,7 @@ class ImportUsersHandlerTest {
         @DisplayName("invalid birthday format → recorded as failure, port never called")
         void should_record_failure_when_birthday_is_invalid() {
             UserImportRow badRow = new UserImportRow(
-                    1, "Alice", "Durand", "alice@example.com", "+33612345678", "not-a-date");
+                    1, "Alice", "Durand", "alice@example.com", "+33612345678", "not-a-date", null);
 
             ImportUsersResult result = sut.handle(commandWith(badRow));
 
@@ -262,7 +262,7 @@ class ImportUsersHandlerTest {
         @DisplayName("invalid email format → recorded as failure, port never called")
         void should_record_failure_when_email_is_invalid() {
             UserImportRow badRow = new UserImportRow(
-                    1, "Alice", "Durand", "not-an-email", "+33612345678", "1990-05-15");
+                    1, "Alice", "Durand", "not-an-email", "+33612345678", "1990-05-15", null);
 
             ImportUsersResult result = sut.handle(commandWith(badRow));
 

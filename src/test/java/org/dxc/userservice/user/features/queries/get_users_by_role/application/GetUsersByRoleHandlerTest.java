@@ -1,5 +1,7 @@
 package org.dxc.userservice.user.features.queries.get_users_by_role.application;
 
+import org.dxc.userservice.shared.application.ports.out.ITeamService;
+import org.dxc.userservice.shared.query.dtos.TeamResponse;
 import org.dxc.userservice.shared.query.pagination.PageQuery;
 import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.user.domain.enums.UserRole;
@@ -16,6 +18,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,36 +26,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @DisplayName("GetUsersByRoleHandler")
 class GetUsersByRoleHandlerTest {
 
-    // =========================================================================
-    // Collaborateurs & SUT
-    // =========================================================================
-
     private IGetUsersByRoleReadModel readModel;
+    private ITeamService             teamService;
     private GetUsersByRoleHandler    sut;
 
     @BeforeEach
     void setUp() {
-        readModel = mock(IGetUsersByRoleReadModel.class);
-        sut = new GetUsersByRoleHandler(readModel, new UserDomainToDto());
+        readModel   = mock(IGetUsersByRoleReadModel.class);
+        teamService = mock(ITeamService.class);
+        when(teamService.findTeamsByIds(any())).thenReturn(Collections.emptyList());
+        sut = new GetUsersByRoleHandler(readModel, new UserDomainToDto(), teamService);
     }
 
-    // =========================================================================
-    // Helpers
-    // =========================================================================
+    private static final UserRole  ROLE = UserRole.CHANGE_LEAD;
+    private static final PageQuery PAGE = PageQuery.defaultPage();
 
-    private static final UserRole  ROLE     = UserRole.CHANGE_LEAD;
-    private static final PageQuery PAGE     = PageQuery.defaultPage();
-
-    /**
-     * Builds a mock IUserSummaryProjection with all required getters stubbed.
-     * toSummaryResponse() calls every getter — they must be non-null.
-     */
     private IUserSummaryProjection mockProjection() {
+        return mockProjection(null);
+    }
+
+    private IUserSummaryProjection mockProjection(UUID teamId) {
         IUserSummaryProjection projection = mock(IUserSummaryProjection.class);
         when(projection.getId()).thenReturn(UUID.randomUUID());
         when(projection.getFirstName()).thenReturn("Fatima");
@@ -61,6 +61,7 @@ class GetUsersByRoleHandlerTest {
         when(projection.getPhone()).thenReturn("+212600000000");
         when(projection.getStatus()).thenReturn(UserStatus.ACTIVE);
         when(projection.getCreatedAt()).thenReturn(Instant.now());
+        when(projection.getTeamId()).thenReturn(teamId);
         return projection;
     }
 
@@ -69,7 +70,7 @@ class GetUsersByRoleHandlerTest {
     }
 
     // =========================================================================
-    // With results
+    // With results — no teamIds
     // =========================================================================
 
     @Nested
@@ -115,11 +116,69 @@ class GetUsersByRoleHandlerTest {
         @Test
         @DisplayName("should pass the status filter through to the read model when status is provided")
         void should_pass_status_filter_to_read_model_when_status_is_provided() {
-            // status=ACTIVE is passed through — verified by read model receiving it
             sut.handle(queryWithStatus(UserStatus.ACTIVE));
 
-            org.mockito.Mockito.verify(readModel)
-                    .findByRole(ROLE, UserStatus.ACTIVE, PAGE);
+            verify(readModel).findByRole(ROLE, UserStatus.ACTIVE, PAGE);
+        }
+
+        @Test
+        @DisplayName("should not call teamService when no user has a teamId")
+        void should_not_call_team_service_when_no_user_has_team_id() {
+            sut.handle(queryWithStatus(null));
+
+            verify(teamService, never()).findTeamsByIds(any());
+        }
+    }
+
+    // =========================================================================
+    // Batch enrichment — users have teamIds
+    // =========================================================================
+
+    @Nested
+    @DisplayName("When users have teamIds — batch enrichment")
+    class WhenUsersHaveTeamIds {
+
+        private static final UUID TEAM_ID = UUID.fromString("eeeeeeee-0000-0000-0000-000000000001");
+
+        @BeforeEach
+        void stubReadModel() {
+            IUserSummaryProjection p = mockProjection(TEAM_ID);
+            when(readModel.findByRole(any(), any(), any()))
+                    .thenReturn(new PageImpl<>(List.of(p), PageRequest.of(0, 20), 1));
+        }
+
+        @Test
+        @DisplayName("should call teamService.findTeamsByIds with the distinct teamIds")
+        void should_call_team_service_with_distinct_team_ids() {
+            when(teamService.findTeamsByIds(any()))
+                    .thenReturn(List.of(new TeamResponse(TEAM_ID, "Engineering",
+                            UUID.randomUUID(), Instant.now())));
+
+            sut.handle(queryWithStatus(null));
+
+            verify(teamService).findTeamsByIds(any());
+        }
+
+        @Test
+        @DisplayName("should enrich the user with the team name from the batch response")
+        void should_enrich_user_with_team_name() {
+            when(teamService.findTeamsByIds(any()))
+                    .thenReturn(List.of(new TeamResponse(TEAM_ID, "Engineering",
+                            UUID.randomUUID(), Instant.now())));
+
+            PageResult<UserSummaryResponse> result = sut.handle(queryWithStatus(null));
+
+            assertThat(result.content().get(0).teamName()).isEqualTo("Engineering");
+        }
+
+        @Test
+        @DisplayName("should return null teamName when org-service fallback fires")
+        void should_return_null_team_name_when_fallback_fires() {
+            when(teamService.findTeamsByIds(any())).thenReturn(Collections.emptyList());
+
+            PageResult<UserSummaryResponse> result = sut.handle(queryWithStatus(null));
+
+            assertThat(result.content().get(0).teamName()).isNull();
         }
     }
 
