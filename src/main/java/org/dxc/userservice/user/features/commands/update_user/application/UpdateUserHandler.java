@@ -2,6 +2,7 @@ package org.dxc.userservice.user.features.commands.update_user.application;
 
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.shared.application.ports.out.ITeamService;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
@@ -28,16 +29,19 @@ public class UpdateUserHandler implements IUpdateUserHandler {
 
     private static final Logger log = LoggerFactory.getLogger(UpdateUserHandler.class);
 
-    private final IUserRepository userRepository;
+    private final IUserRepository       userRepository;
     private final IIdentityProviderPort identityProviderPort;
-    private final IEventPublisher eventPublisher;
+    private final IEventPublisher       eventPublisher;
+    private final ITeamService          teamService;
 
     public UpdateUserHandler(IUserRepository userRepository,
                              IIdentityProviderPort identityProviderPort,
-                             IEventPublisher eventPublisher) {
-        this.userRepository = userRepository;
+                             IEventPublisher eventPublisher,
+                             ITeamService teamService) {
+        this.userRepository       = userRepository;
         this.identityProviderPort = identityProviderPort;
-        this.eventPublisher = eventPublisher;
+        this.eventPublisher       = eventPublisher;
+        this.teamService          = teamService;
     }
 
     @Override
@@ -46,6 +50,10 @@ public class UpdateUserHandler implements IUpdateUserHandler {
 
         User user = userRepository.findById(command.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
+
+        if (command.teamId() != null)
+            teamService.findTeamById(command.teamId().value().toString())
+                    .orElseThrow(() -> new ResourceNotFoundException("Team", command.teamId().value()));
 
         // Apply changes — only non-null fields are updated
         user.updateProfile(
