@@ -52,7 +52,8 @@ public class UpdateUserHandler implements IUpdateUserHandler {
                 command.firstName(),
                 command.lastName(),
                 command.phone(),
-                command.birthday()
+                command.birthday(),
+                command.teamId()
         );
 
         userRepository.save(user);

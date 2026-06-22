@@ -4,6 +4,7 @@ import org.dxc.userservice.user.domain.valueobjects.Birthday;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.domain.valueobjects.TeamId;
 
 import java.util.UUID;
 
@@ -19,6 +20,7 @@ public record UpdateUserCommand(
         FirstName firstName,
         LastName lastName,
         PhoneNumber phone,
-        Birthday birthday
+        Birthday birthday,
+        TeamId teamId
 ) {
 }

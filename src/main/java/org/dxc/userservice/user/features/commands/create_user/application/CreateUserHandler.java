@@ -51,6 +51,7 @@ public class CreateUserHandler implements ICreateUserHandler {
                 .phone(command.phone())
                 .birthday(command.birthday())
                 .externalAuthId(externalAuthId)
+                .teamId(command.teamId())
                 .build();
 
         userRepository.save(user);

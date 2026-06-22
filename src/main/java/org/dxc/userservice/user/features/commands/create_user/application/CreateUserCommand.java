@@ -5,6 +5,7 @@ import org.dxc.userservice.user.domain.valueobjects.Email;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.domain.valueobjects.TeamId;
 
 /**
  * Command carrying validated input for the CreateUser use case.
@@ -22,6 +23,7 @@ public record CreateUserCommand(
         LastName lastName,
         Email email,
         PhoneNumber phone,
-        Birthday birthday
+        Birthday birthday,
+        TeamId teamId
 ) {
 }
