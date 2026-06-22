@@ -12,6 +12,7 @@ import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.domain.valueobjects.TeamId;
 import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersCommand.UserImportRow;
 import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersResult.ImportRowFailure;
 import org.dxc.userservice.user.features.commands.import_users.application.port.in.IImportUsersHandler;
@@ -116,6 +117,8 @@ public class ImportUsersHandler implements IImportUsersHandler {
         Email       email     = Email.of(row.email());
         PhoneNumber phone     = PhoneNumber.of(row.phone());
         Birthday    bday      = Birthday.of(birthday);
+        TeamId      teamId    = (row.teamId() != null && !row.teamId().isBlank())
+                ? TeamId.of(UUID.fromString(row.teamId())) : null;
 
         return transactionTemplate.execute(status -> {
             if (userRepository.existsByEmail(email))
@@ -130,6 +133,7 @@ public class ImportUsersHandler implements IImportUsersHandler {
                     .phone(phone)
                     .birthday(bday)
                     .externalAuthId(externalAuthId)
+                    .teamId(teamId)
                     .build();
 
             userRepository.save(user);

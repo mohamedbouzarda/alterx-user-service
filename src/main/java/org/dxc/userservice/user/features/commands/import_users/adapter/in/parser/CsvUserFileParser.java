@@ -14,13 +14,15 @@ import java.util.List;
  *
  * <h3>Expected format</h3>
  * <pre>
- * firstName,lastName,email,phone,birthday
- * John,Doe,john.doe@example.com,+1234567890,1990-01-15
- * Jane,"Doe, Jr.",jane@example.com,+0987654321,1995-06-30
+ * firstName,lastName,email,phone,birthday,teamId
+ * John,Doe,john.doe@example.com,+1234567890,1990-01-15,
+ * Jane,"Doe, Jr.",jane@example.com,+0987654321,1995-06-30,550e8400-e29b-41d4-a716-446655440000
  * </pre>
  * <ul>
  *   <li>First line must be the header; column names are validated.</li>
  *   <li>Blank lines are skipped silently.</li>
+ *   <li>{@code teamId} column is required in the header but may be left blank per row
+ *       to indicate no team assignment.</li>
  *   <li>Double-quoted fields (RFC 4180) are supported — commas inside quotes
  *       are preserved; {@code ""} inside a quoted field is treated as a literal
  *       double-quote.</li>
@@ -30,7 +32,7 @@ import java.util.List;
 public class CsvUserFileParser implements IUserFileParser {
 
     private static final String[] EXPECTED_HEADER =
-            {"firstName", "lastName", "email", "phone", "birthday"};
+            {"firstName", "lastName", "email", "phone", "birthday", "teamId"};
 
     @Override
     public boolean supports(String fileName) {
@@ -75,7 +77,8 @@ public class CsvUserFileParser implements IUserFileParser {
                     fields[1].trim(),
                     fields[2].trim(),
                     fields[3].trim(),
-                    fields[4].trim()
+                    fields[4].trim(),
+                    fields[5].trim().isEmpty() ? null : fields[5].trim()
             ));
         }
 

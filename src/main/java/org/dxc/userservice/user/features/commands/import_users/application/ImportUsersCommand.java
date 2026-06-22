@@ -37,6 +37,7 @@ public record ImportUsersCommand(List<UserImportRow> rows) {
             String lastName,
             String email,
             String phone,
-            String birthday
+            String birthday,
+            String teamId
     ) {}
 }

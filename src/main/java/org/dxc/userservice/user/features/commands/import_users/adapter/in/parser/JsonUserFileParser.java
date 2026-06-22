@@ -16,13 +16,15 @@ import java.util.List;
  * <pre>
  * [
  *   { "firstName":"John", "lastName":"Doe", "email":"john@example.com",
- *     "phone":"+1234567890", "birthday":"1990-01-15" },
+ *     "phone":"+1234567890", "birthday":"1990-01-15",
+ *     "teamId":"550e8400-e29b-41d4-a716-446655440000" },
  *   …
  * ]
  * </pre>
  * <ul>
  *   <li>Root element must be a JSON array.</li>
- *   <li>Every object must include all five required fields; extra fields are ignored.</li>
+ *   <li>Every object must include the five required fields; {@code teamId} is optional.</li>
+ *   <li>Extra fields beyond the known set are ignored.</li>
  * </ul>
  *
  * <p>Uses the Spring-managed {@link ObjectMapper} singleton — thread-safe after
@@ -76,13 +78,18 @@ public class JsonUserFileParser implements IUserFileParser {
                 }
             }
 
+            String teamId = (node.has("teamId") && !node.get("teamId").isNull()
+                    && !node.get("teamId").asText().isBlank())
+                    ? node.get("teamId").asText().trim() : null;
+
             rows.add(new UserImportRow(
                     rowIndex,
                     node.get("firstName").asText().trim(),
                     node.get("lastName").asText().trim(),
                     node.get("email").asText().trim(),
                     node.get("phone").asText().trim(),
-                    node.get("birthday").asText().trim()
+                    node.get("birthday").asText().trim(),
+                    teamId
             ));
         }
 
