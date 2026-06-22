@@ -6,6 +6,8 @@ import org.dxc.userservice.shared.adapter.out.persistence.jpa.entities.QUserJpaE
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 
+import java.util.UUID;
+
 /**
  * Builds type-safe QueryDSL predicates for dynamic User filtering.
  *
@@ -84,6 +86,15 @@ public final class UserPredicateBuilder {
     public UserPredicateBuilder role(UserRole role) {
         if (role != null)
             builder.and(USER.roles.contains(role));
+        return this;
+    }
+
+    /**
+     * Filters by exact team assignment.
+     */
+    public UserPredicateBuilder teamId(UUID teamId) {
+        if (teamId != null)
+            builder.and(USER.teamId.eq(teamId));
         return this;
     }
 

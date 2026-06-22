@@ -3,6 +3,8 @@ package org.dxc.userservice.user.features.queries.filter_users.application;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 
+import java.util.UUID;
+
 /**
  * Filter parameters for the FilterUsers use case.
  * All fields are optional — null means "no filter on this field".
@@ -16,9 +18,10 @@ public record UserFilter(
         String     lastName,
         String     email,
         UserStatus status,
-        UserRole   role
+        UserRole   role,
+        UUID       teamId
 ) {
     public static UserFilter empty() {
-        return new UserFilter(null, null, null, null, null);
+        return new UserFilter(null, null, null, null, null, null);
     }
 }

@@ -11,6 +11,8 @@ import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.shared.query.pagination.SortQuery;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
+
+import java.util.UUID;
 import org.dxc.userservice.user.features.queries.filter_users.application.FilterUsersQuery;
 import org.dxc.userservice.user.features.queries.filter_users.application.UserFilter;
 import org.dxc.userservice.user.features.queries.filter_users.application.port.in.IFilterUsersHandler;
@@ -48,13 +50,14 @@ public class FilterUsersController {
             @RequestParam(required = false) String email,
             @RequestParam(required = false) UserStatus status,
             @RequestParam(required = false) UserRole role,
+            @RequestParam(required = false) UUID teamId,
             @RequestParam(defaultValue = "0")  int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
         PageResult<UserSummaryResponse> result = handler.handle(new FilterUsersQuery(
-                new UserFilter(firstName, lastName, email, status, role),
+                new UserFilter(firstName, lastName, email, status, role, teamId),
                 PageQuery.of(page, size, SortQuery.of(sortBy, sortDir))
         ));
 

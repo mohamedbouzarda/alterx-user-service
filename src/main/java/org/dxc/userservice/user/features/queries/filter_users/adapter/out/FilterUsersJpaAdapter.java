@@ -41,6 +41,7 @@ public class FilterUsersJpaAdapter implements IFilterUsersReadModel {
                 .email(filter.email())
                 .status(filter.status())
                 .role(filter.role())
+                .teamId(filter.teamId())
                 .build();
 
         if (predicate == null)
