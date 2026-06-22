@@ -94,4 +94,38 @@ public interface IUserJpaRepository
 
     @Query("SELECT u.teamId FROM UserJpaEntity u WHERE u.id = :userId")
     Optional<UUID> findTeamIdByUserId(@Param("userId") UUID userId);
+
+    // ── Read-side — by team IDs (used by GetUsersByTeamIds) ──────────────────
+
+    @Query("""
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
+            FROM UserJpaEntity u
+            WHERE u.teamId IN :teamIds
+            """)
+    Page<IUserSummaryProjection> findSummariesByTeamIds(
+            @Param("teamIds") List<UUID> teamIds,
+            Pageable pageable);
+
+    @Query("""
+            SELECT u.id              AS id,
+                   u.firstName       AS firstName,
+                   u.lastName        AS lastName,
+                   u.email           AS email,
+                   u.phone           AS phone,
+                   u.status          AS status,
+                   u.domainCreatedAt AS createdAt
+            FROM UserJpaEntity u JOIN u.roles r
+            WHERE u.teamId IN :teamIds
+              AND r = :role
+            """)
+    Page<IUserSummaryProjection> findSummariesByTeamIdsAndRole(
+            @Param("teamIds") List<UUID> teamIds,
+            @Param("role")    UserRole role,
+            Pageable pageable);
 }
