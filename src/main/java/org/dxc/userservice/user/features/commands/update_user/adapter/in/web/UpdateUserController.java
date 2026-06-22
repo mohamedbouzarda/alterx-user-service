@@ -10,6 +10,7 @@ import org.dxc.userservice.user.domain.valueobjects.Birthday;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.domain.valueobjects.TeamId;
 import org.dxc.userservice.user.features.commands.update_user.application.UpdateUserCommand;
 import org.dxc.userservice.user.features.commands.update_user.application.port.in.IUpdateUserHandler;
 import org.springframework.http.ResponseEntity;
@@ -55,7 +56,8 @@ public class UpdateUserController {
                 request.firstName() != null ? FirstName.of(request.firstName()) : null,
                 request.lastName() != null ? LastName.of(request.lastName()) : null,
                 request.phone() != null ? PhoneNumber.of(request.phone()) : null,
-                request.birthday() != null ? Birthday.of(request.birthday()) : null
+                request.birthday() != null ? Birthday.of(request.birthday()) : null,
+                request.teamId() != null ? TeamId.of(request.teamId()) : null
         );
 
         handler.handle(command);

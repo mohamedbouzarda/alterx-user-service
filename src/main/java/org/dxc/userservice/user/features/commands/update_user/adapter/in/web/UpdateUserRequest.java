@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Size;
 import org.dxc.userservice.user.domain.constraint.DomainConstraints;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 /**
  * HTTP request body for PUT /api/v1/users/{id}.
@@ -31,6 +32,8 @@ public record UpdateUserRequest(
         String phone,
 
         @Past(message = "Birthday must be in the past.")
-        LocalDate birthday
+        LocalDate birthday,
+
+        UUID teamId
 ) {
 }

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import org.dxc.userservice.user.domain.constraint.DomainConstraints;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 /**
  * HTTP request body for POST /api/v1/users.
@@ -46,6 +47,8 @@ public record CreateUserRequest(
 
         @NotNull(message = "Birthday is required.")
         @Past(message = "Birthday must be in the past.")
-        LocalDate birthday
+        LocalDate birthday,
+
+        UUID teamId
 ) {
 }

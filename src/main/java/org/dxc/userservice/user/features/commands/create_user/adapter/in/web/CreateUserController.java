@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
 import org.dxc.userservice.user.domain.valueobjects.*;
+import org.dxc.userservice.user.domain.valueobjects.TeamId;
 import org.dxc.userservice.user.features.commands.create_user.application.CreateUserCommand;
 import org.dxc.userservice.user.features.commands.create_user.application.port.in.ICreateUserHandler;
 import org.springframework.http.ResponseEntity;
@@ -56,7 +57,8 @@ public class CreateUserController {
                 LastName.of(request.lastName()),
                 Email.of(request.email()),
                 PhoneNumber.of(request.phone()),
-                Birthday.of(request.birthday())
+                Birthday.of(request.birthday()),
+                request.teamId() != null ? TeamId.of(request.teamId()) : null
         );
 
         UUID createdId = handler.handle(command);
