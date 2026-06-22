@@ -30,7 +30,7 @@ import java.util.*;
  * The Step Builder enforces at compile time that all mandatory fields are provided
  * before {@code build()} can be called. Reconstitution from persistence is done
  * via {@link #reconstitute(UUID, ExternalAuthId, FirstName, LastName, Email, PhoneNumber,
- * Birthday, UserStatus, Set, Instant)}.
+ * Birthday, UserStatus, Set, Instant,TeamId)}.
  *
  * <h3>Keycloak synchronization</h3>
  * <p>The domain does NOT call Keycloak directly. Instead, it raises domain events
@@ -54,6 +54,9 @@ public final class User extends AggregateRoot<UUID> {
     private PhoneNumber phone;
     private UserStatus status;
 
+    // ── Team assignment — optional cross-service reference ───────────────────
+    private TeamId teamId;
+
     // ── Roles — managed via assignRole / revokeRole ───────────────────────────
     private final Set<UserRole> roles;
 
@@ -74,7 +77,8 @@ public final class User extends AggregateRoot<UUID> {
                  LastName lastName,
                  Email email,
                  PhoneNumber phone,
-                 Birthday birthday) {
+                 Birthday birthday,
+                 TeamId teamId) {
         super(UUID.randomUUID());
         this.externalAuthId = externalAuthId;
         this.firstName = firstName;
@@ -82,6 +86,7 @@ public final class User extends AggregateRoot<UUID> {
         this.email = email;
         this.phone = phone;
         this.birthday = birthday;
+        this.teamId = teamId;
         this.status = UserStatus.ACTIVE;
         this.roles = new HashSet<>();
         this.createdAt = Instant.now();
@@ -110,7 +115,8 @@ public final class User extends AggregateRoot<UUID> {
                  Birthday birthday,
                  UserStatus status,
                  Set<UserRole> roles,
-                 Instant createdAt) {
+                 Instant createdAt,
+                 TeamId teamId) {
         super(id);
         this.externalAuthId = externalAuthId;
         this.firstName = firstName;
@@ -121,6 +127,7 @@ public final class User extends AggregateRoot<UUID> {
         this.status = status;
         this.roles = new HashSet<>(roles);
         this.createdAt = createdAt;
+        this.teamId = teamId;
     }
 
     // =========================================================================
@@ -161,9 +168,10 @@ public final class User extends AggregateRoot<UUID> {
                                     Birthday birthday,
                                     UserStatus status,
                                     Set<UserRole> roles,
-                                    Instant createdAt) {
+                                    Instant createdAt,
+                                    TeamId teamId) {
         return new User(id, externalAuthId, firstName, lastName, email,
-                phone, birthday, status, roles, createdAt);
+                phone, birthday, status, roles, createdAt, teamId);
     }
 
     // =========================================================================
@@ -238,13 +246,15 @@ public final class User extends AggregateRoot<UUID> {
     public void updateProfile(FirstName newFirstName,
                               LastName newLastName,
                               PhoneNumber newPhone,
-                              Birthday newBirthday) {
+                              Birthday newBirthday,
+                              TeamId newTeamId) {
         requireStatusNot("updateProfile", UserStatus.DELETED);
         boolean changed = false;
         if (newFirstName != null) { this.firstName = newFirstName; changed = true; }
         if (newLastName  != null) { this.lastName  = newLastName;  changed = true; }
         if (newPhone     != null) { this.phone     = newPhone;     changed = true; }
         if (newBirthday  != null) { this.birthday  = newBirthday;  changed = true; }
+        if (newTeamId    != null) { this.teamId    = newTeamId;    changed = true; }
         if (!changed) return;
 
         raiseDomainEvents(new UserUpdatedEvent(
@@ -360,6 +370,10 @@ public final class User extends AggregateRoot<UUID> {
         return Collections.unmodifiableSet(roles);
     }
 
+    public TeamId getTeamId() {
+        return teamId;
+    }
+
     public boolean hasRole(UserRole role) {
         return roles.contains(role);
     }
@@ -397,6 +411,7 @@ public final class User extends AggregateRoot<UUID> {
     }
 
     public interface TerminalStep {
+        TerminalStep teamId(TeamId teamId);
         User build();
     }
 
@@ -410,6 +425,7 @@ public final class User extends AggregateRoot<UUID> {
         private PhoneNumber phone;
         private Birthday birthday;
         private ExternalAuthId externalAuthId;
+        private TeamId teamId;
 
         @Override
         public LastNameStep firstName(FirstName firstName) {
@@ -448,8 +464,14 @@ public final class User extends AggregateRoot<UUID> {
         }
 
         @Override
+        public TerminalStep teamId(TeamId teamId) {
+            this.teamId = teamId;
+            return this;
+        }
+
+        @Override
         public User build() {
-            return new User(externalAuthId, firstName, lastName, email, phone, birthday);
+            return new User(externalAuthId, firstName, lastName, email, phone, birthday, teamId);
         }
     }
 }
