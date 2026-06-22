@@ -34,6 +34,4 @@ public interface IUserSummaryProjection {
     UserStatus getStatus();
 
     Instant getCreatedAt();
-
-    UUID getTeamId();
 }

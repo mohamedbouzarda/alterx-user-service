@@ -48,8 +48,7 @@ class GetUsersByRoleControllerTest extends AbstractControllerTest {
         UserSummaryResponse summary = new UserSummaryResponse(
                 UUID.randomUUID(), "Alice", "Durand",
                 "alice@example.com", "+33600000001",
-                UserStatus.ACTIVE, Instant.parse("2024-01-01T00:00:00Z"),
-                null, null);
+                UserStatus.ACTIVE, Instant.parse("2024-01-01T00:00:00Z"));
         return new PageResult<>(List.of(summary), 0, 20, 1, 1);
     }
 
