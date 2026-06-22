@@ -96,6 +96,9 @@ eureka:
     instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
 
 feign:
+  clients:
+    org-service:
+      url: ${ORG_SERVICE_URL:http://localhost:8083}
   client:
     config:
       default:
@@ -112,10 +115,19 @@ resilience4j:
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 3
         automatic-transition-from-open-to-half-open-enabled: true
+      org-service_findTeamById:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
   retry:
     instances:
       org-service:
         max-attempts: 3
+        wait-duration: 500ms
+      org-service_findTeamById:
+        max-attempts: 2
         wait-duration: 500ms
   ratelimiter:
     instances:
@@ -123,6 +135,10 @@ resilience4j:
         limit-for-period: 100
         limit-refresh-period: 1s
         timeout-duration: 0
+      org-service_findTeamById:
+        limit-for-period: 50
+        limit-refresh-period: 1s
+        timeout-duration: 500ms
 
 management:
   endpoints:

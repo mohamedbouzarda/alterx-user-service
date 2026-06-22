@@ -1,5 +1,6 @@
 package org.dxc.userservice.user.features.queries.shared.dto;
 
+import org.dxc.userservice.shared.query.dtos.TeamResponse;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 
@@ -26,5 +27,6 @@ public record UserDetailResponse(
         UserStatus    status,
         Set<UserRole> roles,
         Instant       createdAt,
-        UUID          teamId
+        UUID          teamId,
+        TeamResponse  team
 ) {}
