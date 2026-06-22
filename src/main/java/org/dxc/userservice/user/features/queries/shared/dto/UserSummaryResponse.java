@@ -20,5 +20,6 @@ public record UserSummaryResponse(
         String     email,
         String     phone,
         UserStatus status,
-        Instant    createdAt
+        Instant    createdAt,
+        UUID       teamId
 ) {}

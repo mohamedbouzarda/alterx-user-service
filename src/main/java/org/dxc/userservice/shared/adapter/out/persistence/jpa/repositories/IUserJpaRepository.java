@@ -37,7 +37,8 @@ public interface IUserJpaRepository
                    u.email           AS email,
                    u.phone           AS phone,
                    u.status          AS status,
-                   u.domainCreatedAt AS createdAt
+                   u.domainCreatedAt AS createdAt,
+                   u.teamId          AS teamId
             FROM UserJpaEntity u JOIN u.roles r
             WHERE r = :role
             """)
@@ -52,7 +53,8 @@ public interface IUserJpaRepository
                    u.email           AS email,
                    u.phone           AS phone,
                    u.status          AS status,
-                   u.domainCreatedAt AS createdAt
+                   u.domainCreatedAt AS createdAt,
+                   u.teamId          AS teamId
             FROM UserJpaEntity u JOIN u.roles r
             WHERE r = :role AND u.status = :status
             """)
@@ -70,7 +72,8 @@ public interface IUserJpaRepository
                    u.email           AS email,
                    u.phone           AS phone,
                    u.status          AS status,
-                   u.domainCreatedAt AS createdAt
+                   u.domainCreatedAt AS createdAt,
+                   u.teamId          AS teamId
             FROM UserJpaEntity u
             """)
     Page<IUserSummaryProjection> findAllSummaries(Pageable pageable);
@@ -82,7 +85,8 @@ public interface IUserJpaRepository
                    u.email           AS email,
                    u.phone           AS phone,
                    u.status          AS status,
-                   u.domainCreatedAt AS createdAt
+                   u.domainCreatedAt AS createdAt,
+                   u.teamId          AS teamId
             FROM UserJpaEntity u
             WHERE u.id IN :ids
             """)

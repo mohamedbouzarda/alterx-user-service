@@ -25,5 +25,6 @@ public record UserDetailResponse(
         LocalDate     birthday,
         UserStatus    status,
         Set<UserRole> roles,
-        Instant       createdAt
+        Instant       createdAt,
+        UUID          teamId
 ) {}

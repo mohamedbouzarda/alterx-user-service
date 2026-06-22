@@ -36,7 +36,8 @@ public class GetUserByIdJpaAdapter implements IGetUserByIdReadModel {
                 e.getBirthday(),
                 e.getStatus(),
                 e.getRoles(),
-                e.getDomainCreatedAt()
+                e.getDomainCreatedAt(),
+                e.getTeamId()
         );
     }
 }
