@@ -2,6 +2,8 @@ package org.dxc.userservice.user.features.commands.import_users.application;
 
 import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.shared.application.ports.out.ITeamService;
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Email;
@@ -17,6 +19,7 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,8 +38,12 @@ class ImportUsersHandlerTest {
     private IUserRepository       userRepository;
     private IIdentityProviderPort identityProviderPort;
     private IEventPublisher       eventPublisher;
+    private ITeamService          teamService;
     private TransactionTemplate   transactionTemplate;
     private ImportUsersHandler    sut;
+
+    private static final UUID TEAM_ID   = UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd");
+    private static final UUID CAMPUS_ID = UUID.fromString("40000000-0000-0000-0000-000000000001");
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -44,6 +51,7 @@ class ImportUsersHandlerTest {
         userRepository       = mock(IUserRepository.class);
         identityProviderPort = mock(IIdentityProviderPort.class);
         eventPublisher       = mock(IEventPublisher.class);
+        teamService          = mock(ITeamService.class);
         transactionTemplate  = mock(TransactionTemplate.class);
 
         // Execute the callback inline — simulates commit without a real datasource
@@ -52,7 +60,8 @@ class ImportUsersHandlerTest {
             return cb.doInTransaction(mock(TransactionStatus.class));
         });
 
-        sut = new ImportUsersHandler(userRepository, identityProviderPort, eventPublisher, transactionTemplate);
+        sut = new ImportUsersHandler(userRepository, identityProviderPort, eventPublisher,
+                teamService, transactionTemplate);
     }
 
     // ── Fixtures ──────────────────────────────────────────────────────────────
@@ -61,12 +70,28 @@ class ImportUsersHandlerTest {
         return new UserImportRow(index, "Alice", "Durand", email, "+33612345678", "1990-05-15", null);
     }
 
+    private static UserImportRow rowWithTeam(int index, String email) {
+        return new UserImportRow(index, "Alice", "Durand", email, "+33612345678", "1990-05-15",
+                TEAM_ID.toString());
+    }
+
     private static ImportUsersCommand commandWith(UserImportRow... rows) {
         return new ImportUsersCommand(List.of(rows));
     }
 
+    private TeamHierarchyResponse hierarchy() {
+        return new TeamHierarchyResponse(
+                TEAM_ID, "Engineering",
+                UUID.randomUUID(), "IT Dept",
+                CAMPUS_ID, "HQ Campus",
+                UUID.randomUUID(), "AlterX Group",
+                UUID.randomUUID(), "Casablanca",
+                UUID.randomUUID(), "Morocco"
+        );
+    }
+
     // =========================================================================
-    // Happy path — all rows succeed
+    // Happy path — all rows succeed, no teamId
     // =========================================================================
 
     @Nested
@@ -288,6 +313,94 @@ class ImportUsersHandlerTest {
             assertThat(result.succeeded()).isEmpty();
             assertThat(result.failed()).isEmpty();
             verifyNoInteractions(identityProviderPort);
+        }
+    }
+
+    // =========================================================================
+    // teamId provided — campus resolved and synced to Keycloak
+    // =========================================================================
+
+    @Nested
+    @DisplayName("When a row has a teamId")
+    class WhenTeamIdIsProvided {
+
+        @BeforeEach
+        void stub() {
+            when(identityProviderPort.createUser(any(), any(), any()))
+                    .thenReturn(ExternalAuthId.of(UUID.randomUUID().toString()));
+            when(teamService.getTeamHierarchy(TEAM_ID.toString()))
+                    .thenReturn(Optional.of(hierarchy()));
+        }
+
+        @Test
+        @DisplayName("should call getTeamHierarchy to validate team and resolve campus")
+        void should_call_get_team_hierarchy() {
+            sut.handle(commandWith(rowWithTeam(1, "alice@example.com")));
+
+            verify(teamService).getTeamHierarchy(TEAM_ID.toString());
+        }
+
+        @Test
+        @DisplayName("should call setCampusAttribute after creating the user")
+        void should_call_set_campus_attribute() {
+            sut.handle(commandWith(rowWithTeam(1, "alice@example.com")));
+
+            verify(identityProviderPort).setCampusAttribute(any(), any());
+        }
+
+        @Test
+        @DisplayName("should record a failure when the team does not exist — non-aborting")
+        void should_record_failure_when_team_not_found() {
+            when(teamService.getTeamHierarchy(TEAM_ID.toString())).thenReturn(Optional.empty());
+
+            ImportUsersResult result = sut.handle(commandWith(rowWithTeam(1, "alice@example.com")));
+
+            assertThat(result.failed()).hasSize(1);
+            assertThat(result.succeeded()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("should continue to next row when one row's team is not found")
+        void should_continue_after_team_not_found() {
+            when(teamService.getTeamHierarchy(TEAM_ID.toString())).thenReturn(Optional.empty());
+
+            ImportUsersResult result = sut.handle(commandWith(
+                    rowWithTeam(1, "alice@example.com"),
+                    validRow(2, "bob@example.com")));
+
+            assertThat(result.failed()).hasSize(1);
+            assertThat(result.succeeded()).hasSize(1);
+        }
+    }
+
+    // =========================================================================
+    // teamId null — no team service call, no campus sync
+    // =========================================================================
+
+    @Nested
+    @DisplayName("When teamId is null in a row")
+    class WhenTeamIdIsNull {
+
+        @BeforeEach
+        void stub() {
+            when(identityProviderPort.createUser(any(), any(), any()))
+                    .thenReturn(ExternalAuthId.of(UUID.randomUUID().toString()));
+        }
+
+        @Test
+        @DisplayName("should never call teamService when teamId is null")
+        void should_not_call_team_service() {
+            sut.handle(commandWith(validRow(1, "alice@example.com")));
+
+            verify(teamService, never()).getTeamHierarchy(any());
+        }
+
+        @Test
+        @DisplayName("should never call setCampusAttribute when teamId is null")
+        void should_not_call_set_campus_attribute() {
+            sut.handle(commandWith(validRow(1, "alice@example.com")));
+
+            verify(identityProviderPort, never()).setCampusAttribute(any(), any());
         }
     }
 }

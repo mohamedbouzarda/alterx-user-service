@@ -1,8 +1,11 @@
 package org.dxc.userservice.user.features.commands.import_users.application;
 
 import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.shared.application.ports.out.ITeamService;
 import org.dxc.userservice.shared.domain.exceptions.InvalidValueObjectException;
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
@@ -56,15 +59,18 @@ public class ImportUsersHandler implements IImportUsersHandler {
     private final IUserRepository       userRepository;
     private final IIdentityProviderPort identityProviderPort;
     private final IEventPublisher       eventPublisher;
+    private final ITeamService          teamService;
     private final TransactionTemplate   transactionTemplate;
 
     public ImportUsersHandler(IUserRepository userRepository,
                               IIdentityProviderPort identityProviderPort,
                               IEventPublisher eventPublisher,
+                              ITeamService teamService,
                               TransactionTemplate transactionTemplate) {
         this.userRepository       = userRepository;
         this.identityProviderPort = identityProviderPort;
         this.eventPublisher       = eventPublisher;
+        this.teamService          = teamService;
         this.transactionTemplate  = transactionTemplate;
     }
 
@@ -120,6 +126,15 @@ public class ImportUsersHandler implements IImportUsersHandler {
         TeamId      teamId    = (row.teamId() != null && !row.teamId().isBlank())
                 ? TeamId.of(UUID.fromString(row.teamId())) : null;
 
+        UUID campusId = null;
+        if (teamId != null) {
+            TeamHierarchyResponse hierarchy = teamService.getTeamHierarchy(teamId.value().toString())
+                    .orElseThrow(() -> new ResourceNotFoundException("Team", teamId.value()));
+            campusId = hierarchy.campusId();
+        }
+
+        final UUID finalCampusId = campusId;
+
         return transactionTemplate.execute(status -> {
             if (userRepository.existsByEmail(email))
                 throw new DuplicateResourceException("User", email.value());
@@ -138,6 +153,10 @@ public class ImportUsersHandler implements IImportUsersHandler {
 
             userRepository.save(user);
             eventPublisher.publishAll(user.pullDomainEvents());
+
+            if (finalCampusId != null)
+                identityProviderPort.setCampusAttribute(externalAuthId, finalCampusId);
+
             return user.getId();
         });
     }
