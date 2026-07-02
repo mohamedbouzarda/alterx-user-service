@@ -4,7 +4,7 @@ import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundExcepti
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.shared.application.ports.out.ITeamService;
 import org.dxc.userservice.shared.domain.events.IDomainEvent;
-import org.dxc.userservice.shared.query.dtos.TeamResponse;
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.enums.UserStatus;
@@ -42,34 +42,26 @@ import static org.mockito.Mockito.when;
 @DisplayName("UpdateUserHandler")
 class UpdateUserHandlerTest {
 
-    // =========================================================================
-    // Collaborateurs & SUT
-    // =========================================================================
-
     private IUserRepository       userRepository;
     private IIdentityProviderPort identityProviderPort;
     private IEventPublisher       eventPublisher;
     private ITeamService          teamService;
     private UpdateUserHandler     sut;
 
-    // =========================================================================
-    // Fixtures partagées
-    // =========================================================================
-
     private static final UUID           USER_ID          = UUID.randomUUID();
     private static final ExternalAuthId EXTERNAL_AUTH_ID =
             ExternalAuthId.of(UUID.randomUUID().toString());
     private static final TeamId         TEAM_ID          =
             TeamId.of(UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd"));
+    private static final UUID           CAMPUS_ID        =
+            UUID.fromString("40000000-0000-0000-0000-000000000001");
 
-    // Valeurs originales stockées dans l'agrégat
     private static final FirstName   FIRST_NAME = FirstName.of("Fatima");
     private static final LastName    LAST_NAME  = LastName.of("Zahrae");
     private static final Email       EMAIL      = Email.of("fatima@dxc.com");
     private static final PhoneNumber PHONE      = PhoneNumber.of("+212600000000");
     private static final Birthday    BIRTHDAY   = Birthday.of(LocalDate.of(1995, 6, 15));
 
-    // Nouvelles valeurs passées dans les commandes
     private static final FirstName   NEW_FIRST_NAME = FirstName.of("Nadia");
     private static final LastName    NEW_LAST_NAME  = LastName.of("Benali");
     private static final PhoneNumber NEW_PHONE      = PhoneNumber.of("+212700000001");
@@ -96,8 +88,19 @@ class UpdateUserHandlerTest {
         );
     }
 
+    private TeamHierarchyResponse hierarchy() {
+        return new TeamHierarchyResponse(
+                TEAM_ID.value(), "Engineering",
+                UUID.randomUUID(), "IT Dept",
+                CAMPUS_ID, "HQ Campus",
+                UUID.randomUUID(), "AlterX Group",
+                UUID.randomUUID(), "Casablanca",
+                UUID.randomUUID(), "Morocco"
+        );
+    }
+
     // =========================================================================
-    // Tous les champs fournis — IdP doit être synchronisé
+    // All fields provided — name change triggers IdP sync
     // =========================================================================
 
     @Nested
@@ -136,7 +139,6 @@ class UpdateUserHandlerTest {
         void should_call_update_profile_with_correct_arguments_when_all_fields_are_provided() {
             sut.handle(command);
 
-            // After updateProfile(), user.getFirstName() returns NEW_FIRST_NAME
             verify(identityProviderPort).updateProfile(EXTERNAL_AUTH_ID, NEW_FIRST_NAME, NEW_LAST_NAME);
         }
 
@@ -161,17 +163,24 @@ class UpdateUserHandlerTest {
             order.verify(userRepository).save(any(User.class));
             order.verify(identityProviderPort).updateProfile(any(), any(), any());
         }
+
+        @Test
+        @DisplayName("should never call setCampusAttribute when teamId is null")
+        void should_not_call_set_campus_attribute_when_team_id_is_null() {
+            sut.handle(command);
+
+            verify(identityProviderPort, never()).setCampusAttribute(any(), any());
+        }
     }
 
     // =========================================================================
-    // Seulement phone et birthday — pas de changement de nom → pas d'appel IdP
+    // Only phone and birthday — no name change, no IdP name sync
     // =========================================================================
 
     @Nested
     @DisplayName("When only phone and birthday are provided — no name change, no IdP sync")
     class WhenOnlyNonNameFieldsAreProvided {
 
-        // firstName = null, lastName = null → condition (firstName != null || lastName != null) is FALSE
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
                 null, null, NEW_PHONE, NEW_BIRTHDAY, null
@@ -209,14 +218,13 @@ class UpdateUserHandlerTest {
     }
 
     // =========================================================================
-    // Seulement firstName — couvre le || dans la condition IdP
+    // Only firstName — partial name change still triggers IdP sync
     // =========================================================================
 
     @Nested
     @DisplayName("When only firstName is provided — partial name change still triggers IdP sync")
     class WhenOnlyFirstNameIsProvided {
 
-        // lastName = null but firstName != null → condition is TRUE
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
                 NEW_FIRST_NAME, null, null, null, null
@@ -233,8 +241,6 @@ class UpdateUserHandlerTest {
         void should_call_identity_provider_when_only_first_name_is_provided() {
             sut.handle(command);
 
-            // After updateProfile(NEW_FIRST_NAME, null, null, null),
-            // user.getFirstName() = NEW_FIRST_NAME, user.getLastName() = original LAST_NAME
             verify(identityProviderPort).updateProfile(EXTERNAL_AUTH_ID, NEW_FIRST_NAME, LAST_NAME);
         }
 
@@ -298,6 +304,10 @@ class UpdateUserHandlerTest {
         }
     }
 
+    // =========================================================================
+    // teamId provided — hierarchy resolved and campus synced
+    // =========================================================================
+
     @Nested
     @DisplayName("When teamId is provided")
     class WhenTeamIdIsProvided {
@@ -314,21 +324,31 @@ class UpdateUserHandlerTest {
         }
 
         @Test
-        @DisplayName("should verify the team exists via teamService when teamId is provided")
-        void should_call_team_service_when_team_id_is_provided() {
-            when(teamService.findTeamById(TEAM_ID.value().toString()))
-                    .thenReturn(Optional.of(new TeamResponse(TEAM_ID.value(), "Engineering",
-                            UUID.randomUUID(), Instant.now())));
+        @DisplayName("should call getTeamHierarchy to validate team and resolve campus")
+        void should_call_get_team_hierarchy_when_team_id_is_provided() {
+            when(teamService.getTeamHierarchy(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.of(hierarchy()));
 
             sut.handle(commandWithTeam);
 
-            verify(teamService).findTeamById(TEAM_ID.value().toString());
+            verify(teamService).getTeamHierarchy(TEAM_ID.value().toString());
+        }
+
+        @Test
+        @DisplayName("should call setCampusAttribute with the campusId resolved from hierarchy")
+        void should_call_set_campus_attribute_with_resolved_campus_id() {
+            when(teamService.getTeamHierarchy(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.of(hierarchy()));
+
+            sut.handle(commandWithTeam);
+
+            verify(identityProviderPort).setCampusAttribute(EXTERNAL_AUTH_ID, CAMPUS_ID);
         }
 
         @Test
         @DisplayName("should throw ResourceNotFoundException when the team does not exist")
         void should_throw_when_team_is_not_found() {
-            when(teamService.findTeamById(TEAM_ID.value().toString()))
+            when(teamService.getTeamHierarchy(TEAM_ID.value().toString()))
                     .thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> sut.handle(commandWithTeam))
@@ -338,7 +358,7 @@ class UpdateUserHandlerTest {
         @Test
         @DisplayName("should never save when the team is not found")
         void should_never_save_when_team_is_not_found() {
-            when(teamService.findTeamById(TEAM_ID.value().toString()))
+            when(teamService.getTeamHierarchy(TEAM_ID.value().toString()))
                     .thenReturn(Optional.empty());
 
             try { sut.handle(commandWithTeam); } catch (ResourceNotFoundException ignored) {}
@@ -347,8 +367,12 @@ class UpdateUserHandlerTest {
         }
     }
 
+    // =========================================================================
+    // teamId null — no team service call, no campus sync
+    // =========================================================================
+
     @Nested
-    @DisplayName("When teamId is null — no team service call")
+    @DisplayName("When teamId is null — no team service call, no campus sync")
     class WhenTeamIdIsNull {
 
         private final UpdateUserCommand commandNoTeam = new UpdateUserCommand(
@@ -367,7 +391,15 @@ class UpdateUserHandlerTest {
         void should_not_call_team_service_when_team_id_is_null() {
             sut.handle(commandNoTeam);
 
-            verify(teamService, never()).findTeamById(any());
+            verify(teamService, never()).getTeamHierarchy(any());
+        }
+
+        @Test
+        @DisplayName("should never call setCampusAttribute when teamId is null")
+        void should_not_call_set_campus_attribute_when_team_id_is_null() {
+            sut.handle(commandNoTeam);
+
+            verify(identityProviderPort, never()).setCampusAttribute(any(), any());
         }
     }
 }

@@ -12,6 +12,10 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
@@ -103,6 +107,14 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
         user.setLastName(lastName.value());
         realm().users().get(externalAuthId.value()).update(user);
         log.info("Profile updated for user [{}]", externalAuthId.value());
+    }
+
+    @Override
+    public void setCampusAttribute(ExternalAuthId externalAuthId, UUID campusId) {
+        UserRepresentation user = new UserRepresentation();
+        user.setAttributes(Map.of("campus_id", List.of(campusId.toString())));
+        realm().users().get(externalAuthId.value()).update(user);
+        log.info("campus_id [{}] set on user [{}]", campusId, externalAuthId.value());
     }
 
     @Override

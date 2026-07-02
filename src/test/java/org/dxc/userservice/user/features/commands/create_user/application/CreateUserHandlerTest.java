@@ -4,6 +4,7 @@ import org.dxc.userservice.shared.application.exceptions.DuplicateResourceExcept
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.shared.application.ports.out.ITeamService;
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Birthday;
@@ -45,6 +46,7 @@ class CreateUserHandlerTest {
     private static final PhoneNumber PHONE      = PhoneNumber.of("+212600000000");
     private static final Birthday    BIRTHDAY   = Birthday.of(LocalDate.of(1995, 6, 15));
     private static final TeamId      TEAM_ID    = TeamId.of(UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc"));
+    private static final UUID        CAMPUS_ID  = UUID.fromString("40000000-0000-0000-0000-000000000001");
 
     @BeforeEach
     void setUp() {
@@ -57,6 +59,17 @@ class CreateUserHandlerTest {
 
     private CreateUserCommand validCommand() {
         return new CreateUserCommand(FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY, null);
+    }
+
+    private TeamHierarchyResponse hierarchy() {
+        return new TeamHierarchyResponse(
+                TEAM_ID.value(), "Engineering",
+                UUID.randomUUID(), "IT Dept",
+                CAMPUS_ID, "HQ Campus",
+                UUID.randomUUID(), "AlterX Group",
+                UUID.randomUUID(), "Casablanca",
+                UUID.randomUUID(), "Morocco"
+        );
     }
 
     @Nested
@@ -153,36 +166,38 @@ class CreateUserHandlerTest {
             when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
             when(identityProviderPort.createUser(any(), any(), any()))
                     .thenReturn(ExternalAuthId.of(UUID.randomUUID().toString()));
+            when(teamService.getTeamHierarchy(TEAM_ID.value().toString()))
+                    .thenReturn(Optional.of(hierarchy()));
         }
 
         @Test
-        @DisplayName("should verify the team exists via teamService before saving")
-        void should_verify_team_exists_when_team_id_is_provided() {
-            when(teamService.findTeamById(TEAM_ID.value().toString()))
-                    .thenReturn(Optional.of(new org.dxc.userservice.shared.query.dtos.TeamResponse(
-                            TEAM_ID.value(), "Engineering", UUID.randomUUID(), java.time.Instant.now())));
-
+        @DisplayName("should call getTeamHierarchy to validate team and resolve campus")
+        void should_call_get_team_hierarchy() {
             sut.handle(commandWithTeam);
 
-            verify(teamService).findTeamById(TEAM_ID.value().toString());
+            verify(teamService).getTeamHierarchy(TEAM_ID.value().toString());
         }
 
         @Test
         @DisplayName("should save the user when teamId is valid")
         void should_save_user_when_team_is_found() {
-            when(teamService.findTeamById(TEAM_ID.value().toString()))
-                    .thenReturn(Optional.of(new org.dxc.userservice.shared.query.dtos.TeamResponse(
-                            TEAM_ID.value(), "Engineering", UUID.randomUUID(), java.time.Instant.now())));
-
             sut.handle(commandWithTeam);
 
             verify(userRepository).save(any());
         }
 
         @Test
+        @DisplayName("should call setCampusAttribute with the campusId resolved from hierarchy")
+        void should_call_set_campus_attribute_with_campus_id() {
+            sut.handle(commandWithTeam);
+
+            verify(identityProviderPort).setCampusAttribute(any(), any());
+        }
+
+        @Test
         @DisplayName("should throw ResourceNotFoundException when the team does not exist")
         void should_throw_when_team_is_not_found() {
-            when(teamService.findTeamById(TEAM_ID.value().toString()))
+            when(teamService.getTeamHierarchy(TEAM_ID.value().toString()))
                     .thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> sut.handle(commandWithTeam))
@@ -192,7 +207,7 @@ class CreateUserHandlerTest {
         @Test
         @DisplayName("should never save when the team is not found")
         void should_never_save_when_team_is_not_found() {
-            when(teamService.findTeamById(TEAM_ID.value().toString()))
+            when(teamService.getTeamHierarchy(TEAM_ID.value().toString()))
                     .thenReturn(Optional.empty());
 
             try { sut.handle(commandWithTeam); } catch (ResourceNotFoundException ignored) {}
@@ -217,7 +232,15 @@ class CreateUserHandlerTest {
         void should_not_call_team_service_when_team_id_is_null() {
             sut.handle(validCommand());
 
-            verify(teamService, never()).findTeamById(any());
+            verify(teamService, never()).getTeamHierarchy(any());
+        }
+
+        @Test
+        @DisplayName("should never call setCampusAttribute when teamId is null")
+        void should_not_call_set_campus_attribute_when_team_id_is_null() {
+            sut.handle(validCommand());
+
+            verify(identityProviderPort, never()).setCampusAttribute(any(), any());
         }
     }
 }

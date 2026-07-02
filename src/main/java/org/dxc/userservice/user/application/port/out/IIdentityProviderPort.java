@@ -6,6 +6,8 @@ import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 
+import java.util.UUID;
+
 /**
  * Output port — contract for identity provider operations.
  *
@@ -41,6 +43,8 @@ public interface IIdentityProviderPort {
     void revokeRole(ExternalAuthId externalAuthId, UserRole role);
 
     void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName);
+
+    void setCampusAttribute(ExternalAuthId externalAuthId, UUID campusId);
 
     /**
      * Permanently deletes the user account from the identity provider.

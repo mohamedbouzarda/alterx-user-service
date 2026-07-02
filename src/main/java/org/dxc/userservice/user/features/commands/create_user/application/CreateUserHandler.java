@@ -4,6 +4,7 @@ import org.dxc.userservice.shared.application.exceptions.DuplicateResourceExcept
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.shared.application.ports.out.ITeamService;
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
@@ -46,9 +47,12 @@ public class CreateUserHandler implements ICreateUserHandler {
         if (userRepository.existsByEmail(command.email()))
             throw new DuplicateResourceException("User", command.email().value());
 
-        if (command.teamId() != null)
-            teamService.findTeamById(command.teamId().value().toString())
+        UUID campusId = null;
+        if (command.teamId() != null) {
+            TeamHierarchyResponse hierarchy = teamService.getTeamHierarchy(command.teamId().value().toString())
                     .orElseThrow(() -> new ResourceNotFoundException("Team", command.teamId().value()));
+            campusId = hierarchy.campusId();
+        }
 
         ExternalAuthId externalAuthId = identityProviderPort.createUser(
                 command.firstName(), command.lastName(), command.email());
@@ -65,6 +69,9 @@ public class CreateUserHandler implements ICreateUserHandler {
 
         userRepository.save(user);
         eventPublisher.publishAll(user.pullDomainEvents());
+
+        if (campusId != null)
+            identityProviderPort.setCampusAttribute(externalAuthId, campusId);
 
         log.info("User [{}] created successfully", user.getId());
         return user.getId();
