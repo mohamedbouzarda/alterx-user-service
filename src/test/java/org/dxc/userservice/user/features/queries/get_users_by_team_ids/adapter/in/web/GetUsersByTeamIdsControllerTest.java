@@ -46,7 +46,7 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         return new UserSummaryResponse(
                 UUID.randomUUID(), "Alice", "Durand",
                 "alice@dxc.com", "+33600000001",
-                UserStatus.ACTIVE, Instant.parse("2024-01-01T00:00:00Z"));
+                UserStatus.ACTIVE, Instant.parse("2024-01-01T00:00:00Z"), null);
     }
 
     // =========================================================================

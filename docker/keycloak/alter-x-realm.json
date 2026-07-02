@@ -216,7 +216,7 @@
       "enabled": true, "emailVerified": true,
       "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
       "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000001"]},
-      "realmRoles": ["CHANGE_LEAD"] },
+      "realmRoles": ["CHANGE_MANAGER"] },
 
     { "id": "b0000000-0000-0000-0000-000000000004", "username": "nadia.mansouri@alterx.ma",
       "email": "nadia.mansouri@alterx.ma", "firstName": "Nadia", "lastName": "Mansouri",
@@ -237,7 +237,7 @@
       "enabled": true, "emailVerified": true,
       "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
       "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000001"]},
-      "realmRoles": ["TEAM_LEAD", "CHANGE_MANAGER"] },
+      "realmRoles": ["TEAM_LEAD"] },
 
     { "id": "b0000000-0000-0000-0000-000000000007", "username": "amina.berrada@alterx.ma",
       "email": "amina.berrada@alterx.ma", "firstName": "Amina", "lastName": "Berrada",
@@ -251,7 +251,7 @@
       "enabled": true, "emailVerified": true,
       "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
       "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000001"]},
-      "realmRoles": ["CHANGE_MANAGER"] },
+      "realmRoles": ["TEAM_LEAD"] },
 
     { "id": "b0000000-0000-0000-0000-000000000009", "username": "mehdi.ziani@alterx.ma",
       "email": "mehdi.ziani@alterx.ma", "firstName": "Mehdi", "lastName": "Ziani",
@@ -272,7 +272,7 @@
       "enabled": true, "emailVerified": true,
       "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
       "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000002"]},
-      "realmRoles": ["TEAM_LEAD", "CHANGE_LEAD"] },
+      "realmRoles": ["TEAM_LEAD"] },
 
     { "id": "b0000000-0000-0000-0000-000000000012", "username": "zakaria.tazi@alterx.ma",
       "email": "zakaria.tazi@alterx.ma", "firstName": "Zakaria", "lastName": "Tazi",
@@ -307,7 +307,7 @@
       "enabled": true, "emailVerified": true,
       "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
       "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000002"]},
-      "realmRoles": ["CHANGE_LEAD"] },
+      "realmRoles": ["TEAM_LEAD"] },
 
     { "id": "b0000000-0000-0000-0000-000000000017", "username": "souad.tahiri@alterx.ma",
       "email": "souad.tahiri@alterx.ma", "firstName": "Souad", "lastName": "Tahiri",
@@ -335,7 +335,7 @@
       "enabled": true, "emailVerified": true,
       "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
       "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000003"]},
-      "realmRoles": ["CHANGE_LEAD"] },
+      "realmRoles": ["TEAM_LEAD"] },
 
     { "id": "b0000000-0000-0000-0000-000000000021", "username": "meryem.touil@technova.fr",
       "email": "meryem.touil@technova.fr", "firstName": "Meryem", "lastName": "Touil",
@@ -370,6 +370,41 @@
       "enabled": false, "emailVerified": true,
       "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
       "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000003"]},
-      "realmRoles": ["INCIDENT_MANAGER"] }
+      "realmRoles": ["TEAM_LEAD"] },
+
+    { "id": "b0000000-0000-0000-0000-000000000026", "username": "khalid.berrada@alterx.ma",
+      "email": "khalid.berrada@alterx.ma", "firstName": "Khalid", "lastName": "Berrada",
+      "enabled": true, "emailVerified": true,
+      "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
+      "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000001"]},
+      "realmRoles": ["TEAM_LEAD", "CHANGE_LEAD"] },
+
+    { "id": "b0000000-0000-0000-0000-000000000027", "username": "zineb.moussaoui@alterx.ma",
+      "email": "zineb.moussaoui@alterx.ma", "firstName": "Zineb", "lastName": "Moussaoui",
+      "enabled": true, "emailVerified": true,
+      "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
+      "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000001"]},
+      "realmRoles": ["CHANGE_MANAGER", "INCIDENT_MANAGER"] },
+
+    { "id": "b0000000-0000-0000-0000-000000000028", "username": "amine.boucetta@alterx.ma",
+      "email": "amine.boucetta@alterx.ma", "firstName": "Amine", "lastName": "Boucetta",
+      "enabled": true, "emailVerified": true,
+      "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
+      "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000002"]},
+      "realmRoles": ["CHANGE_LEAD", "OUTSOURCING_MANAGER"] },
+
+    { "id": "b0000000-0000-0000-0000-000000000029", "username": "sofia.lahlou@technova.fr",
+      "email": "sofia.lahlou@technova.fr", "firstName": "Sofia", "lastName": "Lahlou",
+      "enabled": true, "emailVerified": true,
+      "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
+      "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000003"]},
+      "realmRoles": ["TEAM_LEAD", "CHANGE_LEAD", "INCIDENT_MANAGER"] },
+
+    { "id": "b0000000-0000-0000-0000-000000000030", "username": "adam.tazi@technova.fr",
+      "email": "adam.tazi@technova.fr", "firstName": "Adam", "lastName": "Tazi",
+      "enabled": true, "emailVerified": true,
+      "credentials": [{"type": "password", "value": "test1234", "temporary": false}],
+      "attributes": {"campus_id": ["40000000-0000-0000-0000-000000000003"]},
+      "realmRoles": ["TEAM_LEAD", "CHANGE_LEAD", "CHANGE_MANAGER", "INCIDENT_MANAGER", "OUTSOURCING_MANAGER"] }
   ]
 }

@@ -21,7 +21,8 @@ public class UserDomainToDto {
                 projection.getEmail(),
                 projection.getPhone(),
                 projection.getStatus(),
-                projection.getCreatedAt()
+                projection.getCreatedAt(),
+                projection.getTeamId()
         );
     }
 }

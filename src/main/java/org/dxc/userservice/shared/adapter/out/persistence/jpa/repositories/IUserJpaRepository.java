@@ -104,7 +104,8 @@ public interface IUserJpaRepository
                    u.email           AS email,
                    u.phone           AS phone,
                    u.status          AS status,
-                   u.domainCreatedAt AS createdAt
+                   u.domainCreatedAt AS createdAt,
+                   u.teamId          AS teamId
             FROM UserJpaEntity u
             WHERE u.teamId IN :teamIds
             """)
@@ -119,7 +120,8 @@ public interface IUserJpaRepository
                    u.email           AS email,
                    u.phone           AS phone,
                    u.status          AS status,
-                   u.domainCreatedAt AS createdAt
+                   u.domainCreatedAt AS createdAt,
+                   u.teamId          AS teamId
             FROM UserJpaEntity u JOIN u.roles r
             WHERE u.teamId IN :teamIds
               AND r = :role
