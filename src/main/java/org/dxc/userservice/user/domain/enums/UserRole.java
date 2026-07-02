@@ -12,7 +12,7 @@ package org.dxc.userservice.user.domain.enums;
  *   <li>{@code ADMIN}            — full platform administration (user management, config)</li>
  *   <li>{@code CHANGE_LEAD}      — owns and drives Changes through their lifecycle</li>
  *   <li>{@code TEAM_LEAD}        — reviews and executes Actions assigned to their team</li>
- *   <li>{@code SUPPLIER_MANAGER} — reviews submitted Changes and records approval decisions</li>
+ *   <li>{@code OUTSOURCING_MANAGER} — reviews submitted Changes and records approval decisions</li>
  *   <li>{@code CHANGE_MANAGER}   — oversight role: monitors all changes across the platform</li>
  *   <li>{@code INCIDENT_MANAGER} — manages Incidents and links them to Changes</li>
  * </ul>
@@ -25,7 +25,7 @@ public enum UserRole {
     ADMIN,
     CHANGE_LEAD,
     TEAM_LEAD,
-    SUPPLIER_MANAGER,
+    OUTSOURCING_MANAGER,
     CHANGE_MANAGER,
     INCIDENT_MANAGER
 }
