@@ -52,4 +52,6 @@ public interface IUserRepository {
      * @return {@code true} if a user with this email exists, {@code false} otherwise
      */
     boolean existsByEmail(Email email);
+
+    Optional<User> findDeletedById(UUID id);
 }

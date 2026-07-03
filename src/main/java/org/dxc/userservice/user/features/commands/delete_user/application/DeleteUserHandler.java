@@ -50,7 +50,7 @@ public class DeleteUserHandler implements IDeleteUserHandler {
         user.delete();
         userRepository.save(user);
 
-        identityProviderPort.deleteUser(user.getExternalAuthId());
+        identityProviderPort.disableUser(user.getExternalAuthId());
         eventPublisher.publishAll(user.pullDomainEvents());
 
         log.info("User [{}] deleted successfully", command.userId());

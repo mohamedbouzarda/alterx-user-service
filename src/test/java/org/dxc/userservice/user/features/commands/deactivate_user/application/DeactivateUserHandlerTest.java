@@ -86,7 +86,7 @@ class DeactivateUserHandlerTest {
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
                 UserStatus.ACTIVE,
                 Set.of(),
-                Instant.now(), null
+                Instant.now(), null, null
         );
     }
 
@@ -101,7 +101,7 @@ class DeactivateUserHandlerTest {
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
                 UserStatus.INACTIVE,
                 Set.of(),
-                Instant.now(), null
+                Instant.now(), null, null
         );
     }
 

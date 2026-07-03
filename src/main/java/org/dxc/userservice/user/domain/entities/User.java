@@ -57,6 +57,9 @@ public final class User extends AggregateRoot<UUID> {
     // ── Team assignment — optional cross-service reference ───────────────────
     private TeamId teamId;
 
+    // ── Soft delete — null means not deleted ──────────────────────────────────
+    private Instant deletedAt;
+
     // ── Roles — managed via assignRole / revokeRole ───────────────────────────
     private final Set<UserRole> roles;
 
@@ -116,7 +119,8 @@ public final class User extends AggregateRoot<UUID> {
                  UserStatus status,
                  Set<UserRole> roles,
                  Instant createdAt,
-                 TeamId teamId) {
+                 TeamId teamId,
+                 Instant deletedAt) {
         super(id);
         this.externalAuthId = externalAuthId;
         this.firstName = firstName;
@@ -128,6 +132,7 @@ public final class User extends AggregateRoot<UUID> {
         this.roles = new HashSet<>(roles);
         this.createdAt = createdAt;
         this.teamId = teamId;
+        this.deletedAt = deletedAt;
     }
 
     // =========================================================================
@@ -169,9 +174,10 @@ public final class User extends AggregateRoot<UUID> {
                                     UserStatus status,
                                     Set<UserRole> roles,
                                     Instant createdAt,
-                                    TeamId teamId) {
+                                    TeamId teamId,
+                                    Instant deletedAt) {
         return new User(id, externalAuthId, firstName, lastName, email,
-                phone, birthday, status, roles, createdAt, teamId);
+                phone, birthday, status, roles, createdAt, teamId, deletedAt);
     }
 
     // =========================================================================
@@ -226,7 +232,16 @@ public final class User extends AggregateRoot<UUID> {
     public void delete() {
         requireStatusNot("delete", UserStatus.DELETED);
         this.status = UserStatus.DELETED;
+        this.deletedAt = Instant.now();
         raiseDomainEvents(new UserDeletedEvent(this.id, this.externalAuthId.value(), Instant.now()));
+    }
+
+    public void restore() {
+        if (this.deletedAt == null)
+            throw new InvalidEntityStateTransitionException(
+                    "Operation [restore] cannot be applied — user is not deleted.");
+        this.status = UserStatus.ACTIVE;
+        this.deletedAt = null;
     }
 
     // =========================================================================
@@ -372,6 +387,14 @@ public final class User extends AggregateRoot<UUID> {
 
     public TeamId getTeamId() {
         return teamId;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     public boolean hasRole(UserRole role) {

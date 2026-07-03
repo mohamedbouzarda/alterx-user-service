@@ -53,7 +53,7 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
         return User.reconstitute(
                 UUID.randomUUID(), ExternalAuthId.of(UUID.randomUUID().toString()),
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now(), null
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null
         );
     }
 
@@ -109,7 +109,7 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
                 Email.of("roles@dxc.com"),
                 PHONE, BIRTHDAY,
                 UserStatus.ACTIVE, Set.of(UserRole.ADMIN, UserRole.CHANGE_LEAD),
-                Instant.now(), null
+                Instant.now(), null, null
         );
 
         sut.save(user);
@@ -129,7 +129,7 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
                 FIRST_NAME, LAST_NAME,
                 Email.of("extauth@dxc.com"),
                 PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now(), null
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null
         );
 
         sut.save(user);

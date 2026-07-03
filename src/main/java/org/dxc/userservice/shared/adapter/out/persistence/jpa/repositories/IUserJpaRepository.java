@@ -95,6 +95,29 @@ public interface IUserJpaRepository
     @Query("SELECT u.teamId FROM UserJpaEntity u WHERE u.id = :userId")
     Optional<UUID> findTeamIdByUserId(@Param("userId") UUID userId);
 
+    // ── Soft-delete support — native queries bypass @SQLRestriction ───────────
+
+    @Query(value = "SELECT * FROM users WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC",
+           nativeQuery = true)
+    List<UserJpaEntity> findAllDeleted();
+
+    @Query(value = "SELECT * FROM users WHERE id = :id AND deleted_at IS NOT NULL",
+           nativeQuery = true)
+    Optional<UserJpaEntity> findDeletedById(@Param("id") UUID id);
+
+    @Query(value = "SELECT COUNT(*) FROM users WHERE team_id = :teamId AND deleted_at IS NULL",
+           nativeQuery = true)
+    long countActiveByTeamId(@Param("teamId") UUID teamId);
+
+    @Query(value = """
+            DELETE FROM users
+            WHERE deleted_at IS NOT NULL
+              AND deleted_at < NOW() - CAST(:days || ' days' AS INTERVAL)
+            """, nativeQuery = true)
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    void hardDeleteOlderThan(@Param("days") int days);
+
     // ── Read-side — by team IDs (used by GetUsersByTeamIds) ──────────────────
 
     @Query("""

@@ -84,7 +84,7 @@ class AssignRoleHandlerTest {
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
                 status,
                 roles,
-                Instant.now(), null
+                Instant.now(), null, null
         );
     }
 

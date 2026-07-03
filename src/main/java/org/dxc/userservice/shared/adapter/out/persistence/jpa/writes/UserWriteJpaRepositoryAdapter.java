@@ -68,4 +68,11 @@ public class UserWriteJpaRepositoryAdapter implements IUserRepository {
     public boolean existsByEmail(Email email) {
         return jpaRepository.existsByEmail(email.value());
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<User> findDeletedById(UUID id) {
+        return jpaRepository.findDeletedById(id)
+                .map(userMapper::toDomain);
+    }
 }

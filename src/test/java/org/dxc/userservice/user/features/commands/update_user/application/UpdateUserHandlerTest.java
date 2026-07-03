@@ -84,7 +84,7 @@ class UpdateUserHandlerTest {
                 UserStatus.ACTIVE,
                 Set.of(),
                 Instant.now(),
-                null
+                null, null
         );
     }
 

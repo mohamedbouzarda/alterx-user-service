@@ -78,7 +78,7 @@ class ResetPasswordHandlerTest {
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
                 status,
                 Set.of(),
-                Instant.now(), null
+                Instant.now(), null, null
         );
     }
 

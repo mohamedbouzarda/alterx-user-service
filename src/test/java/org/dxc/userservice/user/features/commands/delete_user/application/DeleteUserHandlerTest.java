@@ -82,7 +82,7 @@ class DeleteUserHandlerTest {
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
                 status,
                 Set.of(),
-                Instant.now(), null
+                Instant.now(), null, null
         );
     }
 
@@ -113,7 +113,7 @@ class DeleteUserHandlerTest {
         void should_call_delete_user_with_correct_external_auth_id_when_user_is_active() {
             sut.handle(validCommand());
 
-            verify(identityProviderPort).deleteUser(EXTERNAL_AUTH_ID);
+            verify(identityProviderPort).disableUser(EXTERNAL_AUTH_ID);
         }
 
         @Test
@@ -135,7 +135,7 @@ class DeleteUserHandlerTest {
 
             InOrder order = inOrder(userRepository, identityProviderPort);
             order.verify(userRepository).save(any(User.class));
-            order.verify(identityProviderPort).deleteUser(any());
+            order.verify(identityProviderPort).disableUser(any());
         }
     }
 
@@ -159,7 +159,7 @@ class DeleteUserHandlerTest {
             sut.handle(validCommand());
 
             verify(userRepository).save(any(User.class));
-            verify(identityProviderPort).deleteUser(EXTERNAL_AUTH_ID);
+            verify(identityProviderPort).disableUser(EXTERNAL_AUTH_ID);
         }
 
         @Test
@@ -204,7 +204,7 @@ class DeleteUserHandlerTest {
         void should_never_call_identity_provider_when_user_does_not_exist() {
             try { sut.handle(validCommand()); } catch (ResourceNotFoundException ignored) {}
 
-            verify(identityProviderPort, never()).deleteUser(any());
+            verify(identityProviderPort, never()).disableUser(any());
         }
 
         @Test
@@ -250,7 +250,7 @@ class DeleteUserHandlerTest {
         void should_never_call_identity_provider_when_user_is_already_deleted() {
             try { sut.handle(validCommand()); } catch (InvalidEntityStateTransitionException ignored) {}
 
-            verify(identityProviderPort, never()).deleteUser(any());
+            verify(identityProviderPort, never()).disableUser(any());
         }
 
         @Test

@@ -5,6 +5,7 @@ import lombok.*;
 import org.dxc.userservice.user.domain.constraint.DomainConstraints;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,6 +37,7 @@ import java.util.UUID;
  *
  */
 @Entity
+@SQLRestriction("deleted_at IS NULL")
 @Table(
         name = "users",
         uniqueConstraints = {
@@ -101,6 +103,9 @@ public class UserJpaEntity extends BaseJpaEntity {
      * {@code @Builder.Default} ensures an empty {@link HashSet} is used when the
      * builder does not explicitly set roles — prevents NPE on save.
      */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
             name = "user_roles",
