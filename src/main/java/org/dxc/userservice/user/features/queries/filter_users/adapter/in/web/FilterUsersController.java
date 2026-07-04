@@ -1,10 +1,13 @@
 package org.dxc.userservice.user.features.queries.filter_users.adapter.in.web;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
+import org.dxc.userservice.shared.application.exceptions.BadRequestException;
 import org.dxc.userservice.shared.query.pagination.PageQuery;
 import org.dxc.userservice.shared.query.pagination.PageResponse;
 import org.dxc.userservice.shared.query.pagination.PageResult;
@@ -48,6 +51,8 @@ public class FilterUsersController {
             @RequestParam(required = false) String firstName,
             @RequestParam(required = false) String lastName,
             @RequestParam(required = false) String email,
+            @Parameter(description = "Filter by status. Deleted users are not accessible here — use GET /api/v1/users/deleted instead.",
+                       schema = @Schema(allowableValues = {"ACTIVE", "INACTIVE"}))
             @RequestParam(required = false) UserStatus status,
             @RequestParam(required = false) UserRole role,
             @RequestParam(required = false) UUID teamId,
@@ -55,6 +60,10 @@ public class FilterUsersController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
+
+        if (status == UserStatus.DELETED)
+            throw new BadRequestException(
+                    "Cannot filter by DELETED status — use GET /api/v1/users/deleted to list soft-deleted users.");
 
         PageResult<UserSummaryResponse> result = handler.handle(new FilterUsersQuery(
                 new UserFilter(firstName, lastName, email, status, role, teamId),
