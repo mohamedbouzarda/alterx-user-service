@@ -5,9 +5,7 @@ import org.dxc.userservice.user.features.queries.filter_users.application.port.i
 import org.dxc.userservice.user.features.queries.filter_users.application.port.out.IFilterUsersReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
 import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
-import org.springframework.stereotype.Component;
 
-@Component
 public class FilterUsersHandler implements IFilterUsersHandler {
 
     private final IFilterUsersReadModel readModel;

@@ -5,9 +5,7 @@ import org.dxc.userservice.user.features.queries.get_users_by_role.application.p
 import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.out.IGetUsersByRoleReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
 import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
-import org.springframework.stereotype.Component;
 
-@Component
 public class GetUsersByRoleHandler implements IGetUsersByRoleHandler {
 
     private final IGetUsersByRoleReadModel readModel;

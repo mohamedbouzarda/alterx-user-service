@@ -7,9 +7,7 @@ import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.features.commands.restore_user.application.port.in.IRestoreUserHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
-@Component
 public class RestoreUserHandler implements IRestoreUserHandler {
 
     private static final Logger log = LoggerFactory.getLogger(RestoreUserHandler.class);

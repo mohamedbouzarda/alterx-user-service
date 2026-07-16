@@ -5,11 +5,9 @@ import org.dxc.userservice.user.features.queries.get_users_by_team_ids.applicati
 import org.dxc.userservice.user.features.queries.get_users_by_team_ids.application.port.out.IGetUsersByTeamIdsReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
 import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-@Component
 public class GetUsersByTeamIdsHandler implements IGetUsersByTeamIdsHandler {
 
     private final IGetUsersByTeamIdsReadModel readModel;
