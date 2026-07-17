@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(GetUsersByTeamIdsController.class)
-@DisplayName("GET /api/v1/users/by-team-ids")
+@DisplayName("GET /internal/api/v1/users/by-team-ids")
 class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
 
     @MockitoBean
@@ -62,8 +62,8 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         void should_return_200_with_users() throws Exception {
             when(handler.handle(any())).thenReturn(pageOf(alice()));
 
-            mockMvc.perform(get("/api/v1/users/by-team-ids")
-                            .with(adminJwt())
+            mockMvc.perform(get("/internal/api/v1/users/by-team-ids")
+                            .with(usersReadScopeJwt())
                             .param("teamIds", TEAM_ID.toString()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.content[0].firstName").value("Alice"))
@@ -79,8 +79,8 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         void should_return_200_with_role_filter() throws Exception {
             when(handler.handle(any())).thenReturn(emptyPage());
 
-            mockMvc.perform(get("/api/v1/users/by-team-ids")
-                            .with(adminJwt())
+            mockMvc.perform(get("/internal/api/v1/users/by-team-ids")
+                            .with(usersReadScopeJwt())
                             .param("teamIds", TEAM_ID.toString())
                             .param("role", UserRole.CHANGE_LEAD.name()))
                     .andExpect(status().isOk())
@@ -92,8 +92,8 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         void should_return_200_with_multiple_team_ids() throws Exception {
             when(handler.handle(any())).thenReturn(pageOf(alice()));
 
-            mockMvc.perform(get("/api/v1/users/by-team-ids")
-                            .with(adminJwt())
+            mockMvc.perform(get("/internal/api/v1/users/by-team-ids")
+                            .with(usersReadScopeJwt())
                             .param("teamIds", TEAM_ID.toString())
                             .param("teamIds", UUID.randomUUID().toString()))
                     .andExpect(status().isOk());
@@ -104,8 +104,8 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         void should_return_200_with_custom_pagination() throws Exception {
             when(handler.handle(any())).thenReturn(new PageResult<>(List.of(), 1, 5, 0, 0));
 
-            mockMvc.perform(get("/api/v1/users/by-team-ids")
-                            .with(adminJwt())
+            mockMvc.perform(get("/internal/api/v1/users/by-team-ids")
+                            .with(usersReadScopeJwt())
                             .param("teamIds", TEAM_ID.toString())
                             .param("page", "1")
                             .param("size", "5"))
@@ -124,8 +124,8 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         @Test
         @DisplayName("unknown role value → 400")
         void should_return_400_when_role_is_unknown() throws Exception {
-            mockMvc.perform(get("/api/v1/users/by-team-ids")
-                            .with(adminJwt())
+            mockMvc.perform(get("/internal/api/v1/users/by-team-ids")
+                            .with(usersReadScopeJwt())
                             .param("teamIds", TEAM_ID.toString())
                             .param("role", "SUPER_ADMIN"))
                     .andExpect(status().isBadRequest());
@@ -145,7 +145,7 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         @Test
         @DisplayName("no Bearer token → 401")
         void should_return_401_when_no_token() throws Exception {
-            mockMvc.perform(get("/api/v1/users/by-team-ids")
+            mockMvc.perform(get("/internal/api/v1/users/by-team-ids")
                             .param("teamIds", TEAM_ID.toString()))
                     .andExpect(status().isUnauthorized());
 
@@ -153,10 +153,10 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         }
 
         @Test
-        @DisplayName("non-ADMIN role → 403")
-        void should_return_403_when_role_is_not_admin() throws Exception {
-            mockMvc.perform(get("/api/v1/users/by-team-ids")
-                            .with(nonAdminJwt())
+        @DisplayName("service token without users:read scope → 403")
+        void should_return_403_when_scope_is_missing() throws Exception {
+            mockMvc.perform(get("/internal/api/v1/users/by-team-ids")
+                            .with(wrongScopeJwt())
                             .param("teamIds", TEAM_ID.toString()))
                     .andExpect(status().isForbidden());
 

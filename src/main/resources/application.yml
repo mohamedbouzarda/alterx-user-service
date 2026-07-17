@@ -72,6 +72,22 @@ spring:
           # Token issuer — must match the realm URL served by Keycloak
           # Required env var: KEYCLOAK_ISSUER_URI=http://<host>:8080/realms/alter-x
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
+      client:
+        registration:
+          user-service:
+            provider: keycloak
+            client-id: user-service
+            client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            scope: teams:read
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/token
+
+# Audience this service expects on INCOMING tokens (validated in SecurityConfig).
+# A token whose `aud` claim does not contain this value is rejected.
+security:
+  expected-audience: user-service
 
 # ── Keycloak Admin Client (KeycloakAdminConfig) ──────────────────────────────
 # These four env vars are injected via @Value in KeycloakAdminConfig.

@@ -96,4 +96,32 @@ public abstract class AbstractControllerTest {
                         .claim("realm_access", Map.of("roles", List.of("CHANGE_LEAD"))))
                 .authorities(new SimpleGrantedAuthority("ROLE_CHANGE_LEAD"));
     }
+
+    /**
+     * Returns a JWT post-processor simulating a service-to-service
+     * client_credentials token carrying the {@code users:read} scope
+     * (e.g. org-service calling an {@code /internal/**} endpoint). No
+     * {@code realm_access.roles} claim — service tokens never carry
+     * business roles.
+     */
+    protected static JwtRequestPostProcessor usersReadScopeJwt() {
+        return jwt()
+                .jwt(b -> b
+                        .subject("org-service")
+                        .claim("scope", "users:read"))
+                .authorities(new SimpleGrantedAuthority("SCOPE_users:read"));
+    }
+
+    /**
+     * Returns a JWT post-processor simulating a service-to-service token that
+     * lacks the {@code users:read} scope. Use this for 403 tests on
+     * {@code /internal/**} endpoints.
+     */
+    protected static JwtRequestPostProcessor wrongScopeJwt() {
+        return jwt()
+                .jwt(b -> b
+                        .subject("some-other-service")
+                        .claim("scope", "teams:read"))
+                .authorities(new SimpleGrantedAuthority("SCOPE_teams:read"));
+    }
 }
