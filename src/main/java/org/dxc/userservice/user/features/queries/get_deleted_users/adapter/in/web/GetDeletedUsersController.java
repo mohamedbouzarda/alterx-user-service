@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
 import org.dxc.userservice.user.features.queries.get_deleted_users.application.DeletedUserResponse;
+import org.dxc.userservice.user.features.queries.get_deleted_users.application.GetDeletedUsersQuery;
 import org.dxc.userservice.user.features.queries.get_deleted_users.application.port.in.IGetDeletedUsersHandler;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +31,6 @@ public class GetDeletedUsersController {
     @GetMapping("/deleted")
     @RolesAllowed("ADMIN")
     public ResponseEntity<List<DeletedUserResponse>> getDeletedUsers() {
-        return ResponseEntity.ok(handler.handle());
+        return ResponseEntity.ok(handler.handle(new GetDeletedUsersQuery()));
     }
 }
