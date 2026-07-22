@@ -1,11 +1,11 @@
-FROM eclipse-temurin:21-jre-alpine AS builder
+FROM eclipse-temurin@sha256:3f08b13888f595cc49edabea7250ba69499ba25602b267da591720769400e08c AS builder
 
 WORKDIR /builder
 ARG JAR_FILE=target/*.jar
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin@sha256:3f08b13888f595cc49edabea7250ba69499ba25602b267da591720769400e08c
 
 LABEL org.opencontainers.image.authors="fz-aittalebali" \
       org.opencontainers.image.description="AlterX ms backend: User Identity Microservice" \
