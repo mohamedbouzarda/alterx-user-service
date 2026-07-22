@@ -12,7 +12,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>3.5.14</version>
+		<version>3.5.15</version>
 		<relativePath/>
 	</parent>
 
@@ -40,7 +40,6 @@
 		<querydsl.version>5.1.0</querydsl.version>
 
 		<!-- Infrastructure -->
-		<minio.version>8.5.9</minio.version>
 		<shedlock.version>5.13.0</shedlock.version>
 
 		<!--
@@ -201,13 +200,6 @@
 			<version>6.2.12.Final</version>
 		</dependency>
 
-		<!-- ─── Stockage fichiers (MinIO) ─────────────────────────── -->
-		<dependency>
-			<groupId>io.minio</groupId>
-			<artifactId>minio</artifactId>
-			<version>${minio.version}</version>
-		</dependency>
-
 		<!-- ─── ShedLock — unicité des scheduled jobs en cluster ──── -->
 		<dependency>
 			<groupId>net.javacrumbs.shedlock</groupId>
@@ -278,6 +270,29 @@
 				<version>${spring-cloud.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
+			</dependency>
+
+			<!--
+                Overrides de sécurité pour des CVEs sur des dépendances
+                transitives non versionnées par le BOM Spring Boot/Cloud :
+                - bcprov-jdk18on (via spring-cloud-starter) : CVE-2025-14813
+                - xstream (via eureka-client) : CVE-2024-47072
+                - commons-fileupload (via feign-form-spring) : CVE-2025-48976
+            -->
+			<dependency>
+				<groupId>org.bouncycastle</groupId>
+				<artifactId>bcprov-jdk18on</artifactId>
+				<version>1.80.2</version>
+			</dependency>
+			<dependency>
+				<groupId>com.thoughtworks.xstream</groupId>
+				<artifactId>xstream</artifactId>
+				<version>1.4.21</version>
+			</dependency>
+			<dependency>
+				<groupId>commons-fileupload</groupId>
+				<artifactId>commons-fileupload</artifactId>
+				<version>1.6.0</version>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
