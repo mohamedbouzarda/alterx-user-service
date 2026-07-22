@@ -148,6 +148,18 @@ class FilterUsersControllerTest extends AbstractControllerTest {
 
             verifyNoInteractions(handler);
         }
+
+        @Test
+        @DisplayName("sortBy not in the whitelist → 400 (CVE-2024-49203 mitigation)")
+        void should_return_400_when_sort_field_is_not_whitelisted() throws Exception {
+            mockMvc.perform(get("/api/v1/users")
+                            .with(adminJwt())
+                            .param("sortBy", "id; DROP TABLE users"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400));
+
+            verifyNoInteractions(handler);
+        }
     }
 
     // =========================================================================

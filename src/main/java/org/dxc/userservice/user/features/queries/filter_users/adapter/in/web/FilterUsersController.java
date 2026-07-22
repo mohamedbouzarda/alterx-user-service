@@ -12,6 +12,7 @@ import org.dxc.userservice.shared.query.pagination.PageQuery;
 import org.dxc.userservice.shared.query.pagination.PageResponse;
 import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.shared.query.pagination.SortQuery;
+import org.dxc.userservice.shared.query.pagination.UserSortField;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 
@@ -65,9 +66,11 @@ public class FilterUsersController {
             throw new BadRequestException(
                     "Cannot filter by DELETED status — use GET /api/v1/users/deleted to list soft-deleted users.");
 
+        String sortProperty = UserSortField.fromParam(sortBy).property();
+
         PageResult<UserSummaryResponse> result = handler.handle(new FilterUsersQuery(
                 new UserFilter(firstName, lastName, email, status, role, teamId),
-                PageQuery.of(page, size, SortQuery.of(sortBy, sortDir))
+                PageQuery.of(page, size, SortQuery.of(sortProperty, sortDir))
         ));
 
         return ResponseEntity.ok(PageResponse.from(result));

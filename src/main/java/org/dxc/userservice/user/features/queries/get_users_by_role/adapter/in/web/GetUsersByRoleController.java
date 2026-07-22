@@ -9,6 +9,7 @@ import org.dxc.userservice.shared.query.pagination.PageQuery;
 import org.dxc.userservice.shared.query.pagination.PageResponse;
 import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.shared.query.pagination.SortQuery;
+import org.dxc.userservice.shared.query.pagination.UserSortField;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.get_users_by_role.application.GetUsersByRoleQuery;
@@ -49,10 +50,12 @@ public class GetUsersByRoleController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
+        String sortProperty = UserSortField.fromParam(sortBy).property();
+
         PageResult<UserSummaryResponse> result = handler.handle(new GetUsersByRoleQuery(
                 role,
                 status,
-                PageQuery.of(page, size, SortQuery.of(sortBy, sortDir))
+                PageQuery.of(page, size, SortQuery.of(sortProperty, sortDir))
         ));
 
         return ResponseEntity.ok(PageResponse.from(result));
