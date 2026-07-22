@@ -234,6 +234,51 @@ class AssignRoleHandlerTest {
     }
 
     // =========================================================================
+    // ADMIN exclusivity — domain rejects combining ADMIN with another role
+    // =========================================================================
+
+    @Nested
+    @DisplayName("When granting ADMIN would combine it with another role")
+    class WhenGrantingAdminWouldCombineRoles {
+
+        @BeforeEach
+        void stubFindByIdWithAnotherRoleAlreadyAssigned() {
+            when(userRepository.findById(USER_ID))
+                    .thenReturn(Optional.of(reconstituteUser(UserStatus.ACTIVE, Set.of(UserRole.CHANGE_LEAD))));
+        }
+
+        @Test
+        @DisplayName("should throw InvalidEntityStateTransitionException when granting ADMIN to a user who already holds another role")
+        void should_throw_when_granting_admin_while_holding_another_role() {
+            AssignRoleCommand command = new AssignRoleCommand(USER_ID, UserRole.ADMIN);
+
+            assertThatThrownBy(() -> sut.handle(command))
+                    .isInstanceOf(InvalidEntityStateTransitionException.class)
+                    .hasMessageContaining("ADMIN is exclusive");
+        }
+
+        @Test
+        @DisplayName("should never save when granting ADMIN would combine roles")
+        void should_never_save_when_granting_admin_would_combine_roles() {
+            AssignRoleCommand command = new AssignRoleCommand(USER_ID, UserRole.ADMIN);
+
+            try { sut.handle(command); } catch (InvalidEntityStateTransitionException ignored) {}
+
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("should never call the identity provider when granting ADMIN would combine roles")
+        void should_never_call_identity_provider_when_granting_admin_would_combine_roles() {
+            AssignRoleCommand command = new AssignRoleCommand(USER_ID, UserRole.ADMIN);
+
+            try { sut.handle(command); } catch (InvalidEntityStateTransitionException ignored) {}
+
+            verify(identityProviderPort, never()).assignRole(any(), any());
+        }
+    }
+
+    // =========================================================================
     // User is INACTIVE — domain rejects role assignment
     // =========================================================================
 

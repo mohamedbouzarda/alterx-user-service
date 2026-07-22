@@ -321,6 +321,42 @@ class UserTest {
                     .isInstanceOf(InvalidEntityStateTransitionException.class)
                     .hasMessageContaining("assignRole");
         }
+
+        @Test
+        @DisplayName("should throw InvalidEntityStateTransitionException when granting ADMIN to a user who already holds another role")
+        void should_throw_when_granting_admin_while_holding_another_role() {
+            User sut = User.reconstitute(
+                    UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
+                    UserStatus.ACTIVE, Set.of(UserRole.CHANGE_LEAD), Instant.now(), null, null);
+
+            assertThatThrownBy(() -> sut.assignRole(UserRole.ADMIN))
+                    .isInstanceOf(InvalidEntityStateTransitionException.class)
+                    .hasMessageContaining("ADMIN is exclusive");
+        }
+
+        @Test
+        @DisplayName("should throw InvalidEntityStateTransitionException when granting another role to a user who already holds ADMIN")
+        void should_throw_when_granting_another_role_while_holding_admin() {
+            User sut = User.reconstitute(
+                    UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
+                    UserStatus.ACTIVE, Set.of(UserRole.ADMIN), Instant.now(), null, null);
+
+            assertThatThrownBy(() -> sut.assignRole(UserRole.CHANGE_LEAD))
+                    .isInstanceOf(InvalidEntityStateTransitionException.class)
+                    .hasMessageContaining("ADMIN is exclusive");
+        }
+
+        @Test
+        @DisplayName("should allow combining two non-ADMIN roles")
+        void should_allow_combining_two_non_admin_roles() {
+            User sut = User.reconstitute(
+                    UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
+                    UserStatus.ACTIVE, Set.of(UserRole.CHANGE_LEAD), Instant.now(), null, null);
+
+            sut.assignRole(UserRole.TEAM_LEAD);
+
+            assertThat(sut.getRoles()).containsExactlyInAnyOrder(UserRole.CHANGE_LEAD, UserRole.TEAM_LEAD);
+        }
     }
 
     // =========================================================================

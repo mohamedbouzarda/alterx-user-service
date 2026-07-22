@@ -290,15 +290,30 @@ public final class User extends AggregateRoot<UUID> {
      * Raises {@link RoleAssignedEvent} — the adapter calls the Keycloak Admin API
      * to synchronize the role assignment in the realm.
      *
+     * <p>{@code ADMIN} is exclusive: a user cannot hold {@code ADMIN} alongside any
+     * other role. Assigning {@code ADMIN} while other roles are held, or assigning
+     * any other role while {@code ADMIN} is held, is rejected — the caller must
+     * revoke the conflicting role(s) first.
+     *
      * @param role the role to assign
      * @throws InvalidEntityStateTransitionException if the user already holds this role,
-     *                                               or if the account is INACTIVE
+     *                                               if the account is INACTIVE, or if
+     *                                               assigning this role would combine
+     *                                               ADMIN with another role
      */
     public void assignRole(UserRole role) {
         requireStatus("assignRole", UserStatus.ACTIVE);
         if (roles.contains(role))
             throw new InvalidEntityStateTransitionException(
                     "User [" + this.id + "] already holds role [" + role + "].");
+        if (role == UserRole.ADMIN && !roles.isEmpty())
+            throw new InvalidEntityStateTransitionException(
+                    "User [" + this.id + "] cannot be granted ADMIN while holding other roles " + roles
+                            + " — ADMIN is exclusive. Revoke the other role(s) first.");
+        if (role != UserRole.ADMIN && roles.contains(UserRole.ADMIN))
+            throw new InvalidEntityStateTransitionException(
+                    "User [" + this.id + "] holds ADMIN and cannot be granted additional roles — "
+                            + "ADMIN is exclusive. Revoke ADMIN first.");
         roles.add(role);
         raiseDomainEvents(new RoleAssignedEvent(this.id, this.externalAuthId.value(), role, Instant.now()));
     }

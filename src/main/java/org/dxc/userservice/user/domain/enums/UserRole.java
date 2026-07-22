@@ -17,9 +17,9 @@ package org.dxc.userservice.user.domain.enums;
  *   <li>{@code INCIDENT_MANAGER} — manages Incidents and links them to Changes</li>
  * </ul>
  *
- * <p>A user may hold multiple roles simultaneously (e.g. CHANGE_LEAD + TEAM_LEAD).
- * Role combinations are not restricted at the domain level — business policy is
- * enforced by the Admin assigning roles via the API.
+ * <p>A user may hold multiple non-ADMIN roles simultaneously (e.g. CHANGE_LEAD +
+ * TEAM_LEAD). {@code ADMIN} is the one exception: it is exclusive and cannot be
+ * combined with any other role — enforced by {@link org.dxc.userservice.user.domain.entities.User#assignRole}.
  */
 public enum UserRole {
     ADMIN,

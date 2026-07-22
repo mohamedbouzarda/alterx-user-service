@@ -35,7 +35,7 @@ public class AssignRoleController {
             @ApiResponse(responseCode = "204", description = "Role assigned successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid role value"),
             @ApiResponse(responseCode = "404", description = "User not found"),
-            @ApiResponse(responseCode = "422", description = "User already holds this role or is INACTIVE"),
+            @ApiResponse(responseCode = "422", description = "User already holds this role, is INACTIVE, or the assignment would combine ADMIN with another role (ADMIN is exclusive)"),
             @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
     })
     @PostMapping("/{id}/roles")
