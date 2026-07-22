@@ -1,5 +1,6 @@
 package org.dxc.userservice.shared.adapter.in.web.advisor;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.dxc.userservice.shared.application.exceptions.AbstractApplicationException;
 import org.dxc.userservice.shared.domain.exceptions.AbstractDomainException;
@@ -134,11 +135,17 @@ public class GlobalExceptionHandler {
     // ── Spring Security — method-level @RolesAllowed ──────────────────────────
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
-        log.warn("Access denied: {}", ex.getMessage());
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        log.warn("Access denied (403): {} {} — principal=[{}] — {}",
+                request.getMethod(), request.getRequestURI(), principalName(), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of(403, "Access denied."));
+    }
+
+    private static String principalName() {
+        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null ? authentication.getName() : "anonymous";
     }
 
     // ── Catch-all — unexpected errors ─────────────────────────────────────────

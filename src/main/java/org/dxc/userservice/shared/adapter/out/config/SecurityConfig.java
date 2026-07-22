@@ -1,5 +1,7 @@
 package org.dxc.userservice.shared.adapter.out.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +20,8 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 
 import java.util.ArrayList;
@@ -51,6 +55,8 @@ import java.util.Map;
 @EnableWebSecurity
 @EnableMethodSecurity(jsr250Enabled = true) // enables @RolesAllowed
 public class SecurityConfig {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
     private static final String[] PUBLIC_ENDPOINTS = {
             "/actuator/health",
@@ -105,8 +111,25 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .authenticationEntryPoint(authenticationEntryPoint()))
                 .build();
+    }
+
+    /**
+     * Wraps Spring's default {@link BearerTokenAuthenticationEntryPoint} to log
+     * every rejected/missing-token request (401) before delegating to the
+     * unchanged default response — no client-visible behavior change, just
+     * visibility into authentication failures for monitoring/detection.
+     */
+    @Bean
+    public AuthenticationEntryPoint authenticationEntryPoint() {
+        AuthenticationEntryPoint delegate = new BearerTokenAuthenticationEntryPoint();
+        return (request, response, authException) -> {
+            log.warn("Authentication failed (401): {} {} — {}",
+                    request.getMethod(), request.getRequestURI(), authException.getMessage());
+            delegate.commence(request, response, authException);
+        };
     }
 
     /**
