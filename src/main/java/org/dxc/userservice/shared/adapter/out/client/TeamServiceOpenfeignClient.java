@@ -15,7 +15,7 @@ public interface TeamServiceOpenfeignClient {
     @GetMapping("/api/v1/teams/{teamId}")
     TeamResponse getTeamById(@PathVariable("teamId") String teamId);
 
-    @GetMapping("/internal/api/v1/teams/by-ids")
+    @GetMapping("/api/v1/teams/by-ids")
     List<TeamResponse> getTeamsByIds(@RequestParam("ids") List<String> ids);
 
     @GetMapping("/api/v1/teams/{teamId}/hierarchy")

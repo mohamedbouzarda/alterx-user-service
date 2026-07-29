@@ -29,7 +29,7 @@ import java.util.UUID;
  */
 @Tag(name = "Users (internal)", description = "Service-to-service user queries")
 @RestController
-@RequestMapping("/internal/api/v1/users")
+@RequestMapping("/api/v1/users")
 public class GetUsersByTeamIdsController {
 
     private final IGetUsersByTeamIdsHandler handler;

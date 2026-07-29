@@ -100,7 +100,7 @@ public abstract class AbstractControllerTest {
     /**
      * Returns a JWT post-processor simulating a service-to-service
      * client_credentials token carrying the {@code users:read} scope
-     * (e.g. org-service calling an {@code /internal/**} endpoint). No
+     * (e.g. org-service calling a service-to-service endpoint). No
      * {@code realm_access.roles} claim — service tokens never carry
      * business roles.
      */
@@ -115,7 +115,7 @@ public abstract class AbstractControllerTest {
     /**
      * Returns a JWT post-processor simulating a service-to-service token that
      * lacks the {@code users:read} scope. Use this for 403 tests on
-     * {@code /internal/**} endpoints.
+     * service-to-service endpoints.
      */
     protected static JwtRequestPostProcessor wrongScopeJwt() {
         return jwt()
