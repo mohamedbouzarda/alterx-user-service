@@ -278,6 +278,7 @@
                 - bcprov-jdk18on (via spring-cloud-starter) : CVE-2025-14813
                 - xstream (via eureka-client) : CVE-2024-47072
                 - commons-fileupload (via feign-form-spring) : CVE-2025-48976
+                - postgresql jdbc driver : CVE-2026-54291
             -->
 			<dependency>
 				<groupId>org.bouncycastle</groupId>
@@ -293,6 +294,11 @@
 				<groupId>commons-fileupload</groupId>
 				<artifactId>commons-fileupload</artifactId>
 				<version>1.6.0</version>
+			</dependency>
+			<dependency>
+				<groupId>org.postgresql</groupId>
+				<artifactId>postgresql</artifactId>
+				<version>42.7.12</version>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
