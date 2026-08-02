@@ -70,7 +70,7 @@ spring:
       resourceserver:
         jwt:
           # Token issuer — must match the realm URL served by Keycloak
-          # Required env var: KEYCLOAK_ISSUER_URI=http://<host>:8080/realms/alter-x
+          # Required env var: KEYCLOAK_ISSUER_URI=http://<host>:8080/realms/alterx
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
       client:
         registration:
@@ -95,7 +95,7 @@ security:
 # (no yml mapping required).  Document them here for discoverability.
 #
 #   KEYCLOAK_BASE_URL            → e.g. http://localhost:8080
-#   KEYCLOAK_REALM               → alter-x
+#   KEYCLOAK_REALM               → alterx
 #   KEYCLOAK_ADMIN_CLIENT_ID     → user-service
 #   KEYCLOAK_ADMIN_CLIENT_SECRET → (client secret from Keycloak console)
 #
@@ -223,7 +223,7 @@ springdoc:
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: alpha
-    # OAuth2 Authorization Code flow — authenticates via Keycloak alter-x realm
+    # OAuth2 Authorization Code flow — authenticates via Keycloak alterx realm
     oauth:
       client-id: swagger-ui
       use-pkce-with-authorization-code-grant: true

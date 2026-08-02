@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Configuration;
  * OpenAPI / Swagger UI configuration.
  *
  * <p>Registers a single OAuth2 {@link SecurityScheme} named {@code keycloak-oauth2} using
- * the Authorization Code flow (+ PKCE) against the Keycloak {@code alter-x} realm.
+ * the Authorization Code flow (+ PKCE) against the Keycloak {@code alterx} realm.
  * All endpoints inherit this scheme via a global {@link SecurityRequirement}.
  *
  * <p>The Swagger UI client ({@code swagger-ui}) must be registered in Keycloak as a
@@ -32,7 +32,7 @@ public class OpenApiConfig {
     @Value("${KEYCLOAK_BASE_URL:http://localhost:8080}")
     private String keycloakBaseUrl;
 
-    @Value("${KEYCLOAK_REALM:alter-x}")
+    @Value("${KEYCLOAK_REALM:alterx}")
     private String keycloakRealm;
 
     @Bean
@@ -56,11 +56,11 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("User Service API")
-                        .description("Alter-X platform — user management microservice. " +
+                        .description("AlterX platform — user management microservice. " +
                                      "All operations require the **ADMIN** realm role.")
                         .version("1.0.0")
                         .contact(new Contact()
-                                .name("Alter-X Platform Team")))
+                                .name("AlterX Platform Team")))
                 .components(new Components()
                         .addSecuritySchemes(SCHEME_NAME, oauth2Scheme))
                 .addSecurityItem(new SecurityRequirement()

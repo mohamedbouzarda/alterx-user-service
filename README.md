@@ -1,6 +1,6 @@
 # user-service
 
-User identity microservice for the **Alter-X** platform — manages user accounts, roles, and lifecycle (activation, deactivation, soft delete) through a hexagonal, CQRS-based Spring Boot API, backed by Keycloak for authentication.
+User identity microservice for the **AlterX** platform — manages user accounts, roles, and lifecycle (activation, deactivation, soft delete) through a hexagonal, CQRS-based Spring Boot API, backed by Keycloak for authentication.
 
 ![Java](https://img.shields.io/badge/Java-21-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen)
@@ -23,7 +23,7 @@ User identity microservice for the **Alter-X** platform — manages user account
 
 - **Full user lifecycle** — create, update, activate/deactivate, soft-delete, restore, and hard-delete (scheduled) users, with role assignment/revocation.
 - **Hexagonal architecture (Ports & Adapters) + CQRS** — every feature is a self-contained vertical slice (`domain / application / adapter/in / adapter/out`), with commands and queries fully separated.
-- **Keycloak-backed identity** — user accounts are provisioned in Keycloak via its Admin REST API; JWT bearer auth validates every request against the `alter-x` realm.
+- **Keycloak-backed identity** — user accounts are provisioned in Keycloak via its Admin REST API; JWT bearer auth validates every request against the `alterx` realm.
 - **Bulk user import** — upload a `.csv` or `.json` file to create many users in one request (capped at `user-import.max-rows`).
 - **Account lifecycle emails via Kafka** — `user.created` and `user.password-reset-requested` events are consumed to trigger Keycloak's required actions (email verification / password setup).
 - **Domain events over Kafka via the Outbox pattern** — state changes are persisted transactionally and published asynchronously by a scheduled outbox publisher.
@@ -75,10 +75,10 @@ The API is served on **http://localhost:8082**.
 curl -X POST http://localhost:8082/api/v1/users \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"firstName": "Fatima", "lastName": "Ait Talebali", "email": "fatima@alter-x.local"}'
+  -d '{"firstName": "Fatima", "lastName": "Ait Talebali", "email": "fatima@alterx.local"}'
 
 # Fetch a user by email
-curl "http://localhost:8082/api/v1/users/by-email?email=fatima@alter-x.local" \
+curl "http://localhost:8082/api/v1/users/by-email?email=fatima@alterx.local" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -106,7 +106,7 @@ All configuration is externalized via environment variables (see `src/main/resou
 | `KAFKA_BOOTSTRAP_SERVERS` | Kafka broker address | — (required) |
 | `KEYCLOAK_ISSUER_URI` | Keycloak realm issuer URI (JWT validation) | — (required) |
 | `KEYCLOAK_BASE_URL` | Keycloak base URL (Admin API calls) | — (required) |
-| `KEYCLOAK_REALM` | Keycloak realm name | — (required, `alter-x`) |
+| `KEYCLOAK_REALM` | Keycloak realm name | — (required, `alterx`) |
 | `KEYCLOAK_ADMIN_CLIENT_ID` | Keycloak client ID used for Admin API calls | — (required, `user-service`) |
 | `KEYCLOAK_ADMIN_CLIENT_SECRET` | Secret for the above client | — (required) |
 | `ORG_SERVICE_URL` | Base URL of `org-service` (Feign client) | `http://localhost:8083` |

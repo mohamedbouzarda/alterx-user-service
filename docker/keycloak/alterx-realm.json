@@ -1,7 +1,7 @@
 {
-    "id":  "alter-x",
-    "realm":  "alter-x",
-    "displayName":  "Alter-X Platform",
+    "id":  "alterx",
+    "realm":  "alterx",
+    "displayName":  "AlterX Platform",
     "enabled":  true,
     "sslRequired":  "external",
     "registrationAllowed":  false,
@@ -16,8 +16,8 @@
     "smtpServer":  {
                        "host":  "mailhog",
                        "port":  "1025",
-                       "from":  "no-reply@alter-x.local",
-                       "fromDisplayName":  "Alter-X Platform",
+                       "from":  "no-reply@alterx.local",
+                       "fromDisplayName":  "AlterX Platform",
                        "ssl":  "false",
                        "starttls":  "false",
                        "auth":  "false"
@@ -29,42 +29,42 @@
                                     "description":  "Full platform administration — manages users, roles and configuration",
                                     "composite":  false,
                                     "clientRole":  false,
-                                    "containerId":  "alter-x"
+                                    "containerId":  "alterx"
                                 },
                                 {
                                     "name":  "CHANGE_LEAD",
                                     "description":  "Leads change requests and coordinates delivery",
                                     "composite":  false,
                                     "clientRole":  false,
-                                    "containerId":  "alter-x"
+                                    "containerId":  "alterx"
                                 },
                                 {
                                     "name":  "TEAM_LEAD",
                                     "description":  "Manages team members and tracks team-level progress",
                                     "composite":  false,
                                     "clientRole":  false,
-                                    "containerId":  "alter-x"
+                                    "containerId":  "alterx"
                                 },
                                 {
                                     "name":  "CHANGE_MANAGER",
                                     "description":  "Approves and oversees change management processes",
                                     "composite":  false,
                                     "clientRole":  false,
-                                    "containerId":  "alter-x"
+                                    "containerId":  "alterx"
                                 },
                                 {
                                     "name":  "INCIDENT_MANAGER",
                                     "description":  "Handles and escalates incidents across the platform",
                                     "composite":  false,
                                     "clientRole":  false,
-                                    "containerId":  "alter-x"
+                                    "containerId":  "alterx"
                                 },
                                 {
                                     "name":  "OUTSOURCING_MANAGER",
                                     "description":  "Manages supplier relationships and contracts",
                                     "composite":  false,
                                     "clientRole":  false,
-                                    "containerId":  "alter-x"
+                                    "containerId":  "alterx"
                                 }
                             ]
               },
@@ -676,8 +676,8 @@
                                                  ]
                          },
                          {
-                             "name":  "alter-x-api",
-                             "description":  "End-user audience scope — grants access to all Alter-X application APIs (user-service, org-service, incident-service)",
+                             "name":  "alterx-api",
+                             "description":  "End-user audience scope — grants access to all AlterX application APIs (user-service, org-service, incident-service)",
                              "protocol":  "openid-connect",
                              "attributes":  {
                                                 "include.in.token.scope":  "true",
@@ -724,7 +724,7 @@
                     {
                         "clientId":  "user-service",
                         "name":  "User Service",
-                        "description":  "Alter-X User Service backend — client credentials flow for admin API calls and org-service integration",
+                        "description":  "AlterX User Service backend — client credentials flow for admin API calls and org-service integration",
                         "enabled":  true,
                         "protocol":  "openid-connect",
                         "publicClient":  false,
@@ -754,7 +754,7 @@
                     {
                         "clientId":  "org-service",
                         "name":  "Org Service",
-                        "description":  "Alter-X Org Service backend — client credentials flow for user-service integration",
+                        "description":  "AlterX Org Service backend — client credentials flow for user-service integration",
                         "enabled":  true,
                         "protocol":  "openid-connect",
                         "publicClient":  false,
@@ -784,7 +784,7 @@
                     {
                         "clientId":  "incident-service",
                         "name":  "Incident Service",
-                        "description":  "Alter-X Incident Service backend — client credentials flow for change-service integration",
+                        "description":  "AlterX Incident Service backend — client credentials flow for change-service integration",
                         "enabled":  true,
                         "protocol":  "openid-connect",
                         "publicClient":  false,
@@ -812,9 +812,100 @@
                                                  ]
                     },
                     {
+                        "clientId":  "notification-service",
+                        "name":  "Notification Service",
+                        "description":  "AlterX Notification Service backend — client credentials flow for user-service, org-service, and change-service integration",
+                        "enabled":  true,
+                        "protocol":  "openid-connect",
+                        "publicClient":  false,
+                        "bearerOnly":  false,
+                        "serviceAccountsEnabled":  true,
+                        "authorizationServicesEnabled":  false,
+                        "standardFlowEnabled":  false,
+                        "implicitFlowEnabled":  false,
+                        "directAccessGrantsEnabled":  false,
+                        "clientAuthenticatorType":  "client-secret",
+                        "secret":  "notification-service-secret",
+                        "fullScopeAllowed":  true,
+                        "defaultClientScopes":  [
+                                                    "web-origins",
+                                                    "profile",
+                                                    "roles",
+                                                    "email"
+                                                ],
+                        "optionalClientScopes":  [
+                                                     "address",
+                                                     "phone",
+                                                     "offline_access",
+                                                     "microprofile-jwt",
+                                                     "users:read",
+                                                     "teams:read",
+                                                     "changes:read"
+                                                 ]
+                    },
+                    {
+                        "clientId":  "review-service",
+                        "name":  "Review Service",
+                        "description":  "AlterX Review Service backend — client credentials flow for change-service integration",
+                        "enabled":  true,
+                        "protocol":  "openid-connect",
+                        "publicClient":  false,
+                        "bearerOnly":  false,
+                        "serviceAccountsEnabled":  true,
+                        "authorizationServicesEnabled":  false,
+                        "standardFlowEnabled":  false,
+                        "implicitFlowEnabled":  false,
+                        "directAccessGrantsEnabled":  false,
+                        "clientAuthenticatorType":  "client-secret",
+                        "secret":  "review-service-secret",
+                        "fullScopeAllowed":  true,
+                        "defaultClientScopes":  [
+                                                    "web-origins",
+                                                    "profile",
+                                                    "roles",
+                                                    "email",
+                                                    "changes:read"
+                                                ],
+                        "optionalClientScopes":  [
+                                                     "address",
+                                                     "phone",
+                                                     "offline_access",
+                                                     "microprofile-jwt"
+                                                 ]
+                    },
+                    {
+                        "clientId":  "change-service",
+                        "name":  "Change Service",
+                        "description":  "AlterX Change Service backend — resource server only; no outbound service-to-service calls required today, so no service account is provisioned. Exists in this realm so users:read/teams:read/changes:read audience mappers referencing it resolve correctly.",
+                        "enabled":  true,
+                        "protocol":  "openid-connect",
+                        "publicClient":  false,
+                        "bearerOnly":  false,
+                        "serviceAccountsEnabled":  false,
+                        "authorizationServicesEnabled":  false,
+                        "standardFlowEnabled":  false,
+                        "implicitFlowEnabled":  false,
+                        "directAccessGrantsEnabled":  false,
+                        "clientAuthenticatorType":  "client-secret",
+                        "secret":  "change-service-secret",
+                        "fullScopeAllowed":  true,
+                        "defaultClientScopes":  [
+                                                    "web-origins",
+                                                    "profile",
+                                                    "roles",
+                                                    "email"
+                                                ],
+                        "optionalClientScopes":  [
+                                                     "address",
+                                                     "phone",
+                                                     "offline_access",
+                                                     "microprofile-jwt"
+                                                 ]
+                    },
+                    {
                         "clientId":  "swagger-ui",
                         "name":  "Swagger UI",
-                        "description":  "Public client for Swagger UI — Authorization Code + PKCE flow for local API testing",
+                        "description":  "Public client for Swagger UI — Authorization Code + PKCE flow for local API testing. directAccessGrantsEnabled is temporarily true for local terminal/curl testing — revert to false when done.",
                         "enabled":  true,
                         "protocol":  "openid-connect",
                         "publicClient":  true,
@@ -823,7 +914,7 @@
                         "authorizationServicesEnabled":  false,
                         "standardFlowEnabled":  true,
                         "implicitFlowEnabled":  false,
-                        "directAccessGrantsEnabled":  false,
+                        "directAccessGrantsEnabled":  true,
                         "clientAuthenticatorType":  "client-secret",
                         "fullScopeAllowed":  true,
                         "redirectUris":  [
@@ -845,7 +936,7 @@
                                                     "profile",
                                                     "roles",
                                                     "email",
-                                                    "alter-x-api"
+                                                    "alterx-api"
                                                 ],
                         "optionalClientScopes":  [
                                                      "address",
@@ -875,7 +966,7 @@
                   {
                       "username":  "service-account-user-service",
                       "enabled":  true,
-                      "email":  "service-account-user-service@placeholder.alter-x.local",
+                      "email":  "service-account-user-service@placeholder.alterx.local",
                       "serviceAccountClientId":  "user-service",
                       "clientRoles":  {
                                           "realm-management":  [
@@ -893,7 +984,7 @@
                   {
                       "username":  "admin-test",
                       "enabled":  true,
-                      "email":  "admin-test@alter-x.local",
+                      "email":  "admin-test@alterx.local",
                       "firstName":  "Admin",
                       "lastName":  "Test",
                       "emailVerified":  true,
@@ -911,7 +1002,7 @@
                   {
                       "username":  "incident-manager",
                       "enabled":  true,
-                      "email":  "incident-manager@alter-x.local",
+                      "email":  "incident-manager@alterx.local",
                       "firstName":  "Incident",
                       "lastName":  "Manager",
                       "emailVerified":  true,
