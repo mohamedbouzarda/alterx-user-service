@@ -99,29 +99,30 @@ public abstract class AbstractControllerTest {
 
     /**
      * Returns a JWT post-processor simulating a service-to-service
-     * client_credentials token carrying the {@code users:read} scope
-     * (e.g. org-service calling a service-to-service endpoint). No
-     * {@code realm_access.roles} claim — service tokens never carry
-     * business roles.
+     * client_credentials token whose service-account holds the
+     * {@code user-service-internal-caller} realm role (e.g. org-service
+     * calling this internal endpoint). Authorization for internal endpoints
+     * uses the same realm-role mechanism as user-facing endpoints — never an
+     * OAuth scope.
      */
-    protected static JwtRequestPostProcessor usersReadScopeJwt() {
+    protected static JwtRequestPostProcessor userServiceInternalCallerJwt() {
         return jwt()
                 .jwt(b -> b
                         .subject("org-service")
-                        .claim("scope", "users:read"))
-                .authorities(new SimpleGrantedAuthority("SCOPE_users:read"));
+                        .claim("realm_access", Map.of("roles", List.of("user-service-internal-caller"))))
+                .authorities(new SimpleGrantedAuthority("ROLE_user-service-internal-caller"));
     }
 
     /**
      * Returns a JWT post-processor simulating a service-to-service token that
-     * lacks the {@code users:read} scope. Use this for 403 tests on
-     * service-to-service endpoints.
+     * lacks the {@code user-service-internal-caller} role. Use this for 403
+     * tests on internal endpoints.
      */
-    protected static JwtRequestPostProcessor wrongScopeJwt() {
+    protected static JwtRequestPostProcessor missingInternalCallerRoleJwt() {
         return jwt()
                 .jwt(b -> b
                         .subject("some-other-service")
-                        .claim("scope", "teams:read"))
-                .authorities(new SimpleGrantedAuthority("SCOPE_teams:read"));
+                        .claim("realm_access", Map.of("roles", List.of("org-service-internal-caller"))))
+                .authorities(new SimpleGrantedAuthority("ROLE_org-service-internal-caller"));
     }
 }

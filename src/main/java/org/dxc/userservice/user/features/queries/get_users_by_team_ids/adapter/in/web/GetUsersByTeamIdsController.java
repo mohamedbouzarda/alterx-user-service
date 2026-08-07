@@ -22,10 +22,11 @@ import java.util.UUID;
 
 /**
  * Internal endpoint — called only by other microservices (currently org-service),
- * never by an end-user client. Authorization is a technical scope
- * ({@code SCOPE_users:read}), not a business role: the calling service's own
- * identity (client_credentials token) is what's being authorized here, not
- * any particular user's roles.
+ * never by an end-user client. Authorization is a realm role
+ * ({@code user-service-internal-caller}) granted to the calling service's
+ * service-account, using the same role-based mechanism as user-facing
+ * endpoints — not an OAuth scope, which carries no authorization meaning in
+ * this system (see ARCHITECTURE_REVIEW_FINAL.md).
  */
 @Tag(name = "Users (internal)", description = "Service-to-service user queries")
 @RestController
@@ -41,13 +42,14 @@ public class GetUsersByTeamIdsController {
     @Operation(summary = "Get users by team IDs",
             description = "Returns a paginated list of users belonging to any of the given teams. " +
                     "Internal endpoint — called by org-service using a client_credentials token " +
-                    "with the 'users:read' scope. Optionally filtered by role.")
+                    "whose service-account holds the 'user-service-internal-caller' realm role. " +
+                    "Optionally filtered by role.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of users returned"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — 'users:read' scope required")
+            @ApiResponse(responseCode = "403", description = "Forbidden — 'user-service-internal-caller' role required")
     })
     @GetMapping("/by-team-ids")
-    @PreAuthorize("hasAuthority('SCOPE_users:read')")
+    @PreAuthorize("hasRole('user-service-internal-caller')")
     public ResponseEntity<PageResponse<UserSummaryResponse>> getByTeamIds(
             @RequestParam List<UUID> teamIds,
             @RequestParam(required = false) UserRole role,

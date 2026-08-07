@@ -135,21 +135,18 @@ public class SecurityConfig {
     /**
      * Converts JWT claims to Spring Security authorities.
      *
-     * <p>Two independent sources are combined into one authority set:
-     * <ul>
-     *   <li><b>Business roles</b> — read from {@code realm_access.roles} on
-     *       end-user tokens, prefixed {@code ROLE_} (used by
-     *       {@code @RolesAllowed}). Absent on service tokens.</li>
-     *   <li><b>Technical scopes</b> — read from the standard OAuth2
-     *       {@code scope} claim on client_credentials (service) tokens,
-     *       prefixed {@code SCOPE_} by Spring's built-in
-     *       {@link JwtGrantedAuthoritiesConverter} (used by
-     *       {@code @PreAuthorize("hasAuthority('SCOPE_...')")}). Absent on
-     *       end-user tokens.</li>
-     * </ul>
-     * A given endpoint is expected to check exactly one of the two —
-     * business endpoints check {@code ROLE_*}, internal/service endpoints
-     * check {@code SCOPE_*} — so there is no overlap risk in practice.
+     * <p><b>Business and internal-caller roles</b> — read from
+     * {@code realm_access.roles}, prefixed {@code ROLE_}. Present on both
+     * end-user tokens (e.g. {@code ADMIN}) and client_credentials service
+     * tokens (e.g. {@code user-service-internal-caller}). All authorization
+     * in this service, human and service-to-service alike, is role-based
+     * via {@code @RolesAllowed}/{@code @PreAuthorize("hasRole(...)")}.
+     *
+     * <p>OAuth2 scopes carry no authorization meaning here — the default
+     * {@link JwtGrantedAuthoritiesConverter} scope-to-{@code SCOPE_*}
+     * conversion below is retained for now but nothing checks it (scopes
+     * only shape token audience for Token Exchange/client_credentials; see
+     * ARCHITECTURE_REVIEW_FINAL.md).
      */
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
