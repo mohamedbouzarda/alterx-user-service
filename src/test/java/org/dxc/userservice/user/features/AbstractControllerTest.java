@@ -100,7 +100,7 @@ public abstract class AbstractControllerTest {
     /**
      * Returns a JWT post-processor simulating a service-to-service
      * client_credentials token whose service-account holds the
-     * {@code user-service-internal-caller} realm role (e.g. org-service
+     * {@code USER-SERVICE-INTERNAL-CALLER} realm role (e.g. org-service
      * calling this internal endpoint). Authorization for internal endpoints
      * uses the same realm-role mechanism as user-facing endpoints — never an
      * OAuth scope.
@@ -109,20 +109,20 @@ public abstract class AbstractControllerTest {
         return jwt()
                 .jwt(b -> b
                         .subject("org-service")
-                        .claim("realm_access", Map.of("roles", List.of("user-service-internal-caller"))))
-                .authorities(new SimpleGrantedAuthority("ROLE_user-service-internal-caller"));
+                        .claim("realm_access", Map.of("roles", List.of("USER-SERVICE-INTERNAL-CALLER"))))
+                .authorities(new SimpleGrantedAuthority("ROLE_USER-SERVICE-INTERNAL-CALLER"));
     }
 
     /**
      * Returns a JWT post-processor simulating a service-to-service token that
-     * lacks the {@code user-service-internal-caller} role. Use this for 403
+     * lacks the {@code USER-SERVICE-INTERNAL-CALLER} role. Use this for 403
      * tests on internal endpoints.
      */
     protected static JwtRequestPostProcessor missingInternalCallerRoleJwt() {
         return jwt()
                 .jwt(b -> b
                         .subject("some-other-service")
-                        .claim("realm_access", Map.of("roles", List.of("org-service-internal-caller"))))
-                .authorities(new SimpleGrantedAuthority("ROLE_org-service-internal-caller"));
+                        .claim("realm_access", Map.of("roles", List.of("ORG-SERVICE-INTERNAL-CALLER"))))
+                .authorities(new SimpleGrantedAuthority("ROLE_ORG-SERVICE-INTERNAL-CALLER"));
     }
 }

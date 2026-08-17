@@ -138,7 +138,7 @@ public class SecurityConfig {
      * <p><b>Business and internal-caller roles</b> — read from
      * {@code realm_access.roles}, prefixed {@code ROLE_}. Present on both
      * end-user tokens (e.g. {@code ADMIN}) and client_credentials service
-     * tokens (e.g. {@code user-service-internal-caller}). All authorization
+     * tokens (e.g. {@code USER-SERVICE-INTERNAL-CALLER}). All authorization
      * in this service, human and service-to-service alike, is role-based
      * via {@code @RolesAllowed}/{@code @PreAuthorize("hasRole(...)")}.
      *

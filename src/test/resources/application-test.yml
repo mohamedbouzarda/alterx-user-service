@@ -44,13 +44,6 @@ spring:
         jwt:
           issuer-uri: http://localhost:8080/realms/test
 
-# Disable Eureka
-eureka:
-  client:
-    enabled: false
-    register-with-eureka: false
-    fetch-registry: false
-
 # Kafka topics — needed for KafkaOutboxPublisher bean wiring
 kafka:
   topics:

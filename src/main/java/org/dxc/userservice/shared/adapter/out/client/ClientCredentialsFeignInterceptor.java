@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * <p>This replaces propagating the calling user's JWT: the user's roles have
  * no bearing on whether user-service is allowed to read org-service's
  * internal team data — that decision belongs to user-service's own service
- * identity and the {@code org-service-internal-caller} realm role granted to
+ * identity and the {@code ORG-SERVICE-INTERNAL-CALLER} realm role granted to
  * its service-account. The {@code org-service-access} scope only shapes the
  * token's audience; it carries no authorization meaning.
  *
