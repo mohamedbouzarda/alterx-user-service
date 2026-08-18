@@ -1,9 +1,7 @@
-spring:
-  application:
-    name: user-service-test
+server:
+  port: 0
 
-  # Disable Spring Cloud Config — must be under spring.cloud and spring.config
-  # to be read before the Config Client bootstrap phase
+spring:
   cloud:
     config:
       enabled: false
@@ -12,67 +10,35 @@ spring:
   config:
     import: "optional:configserver:"
 
-  # Testcontainers replaces this URL at runtime via @DynamicPropertySource
   datasource:
     url: jdbc:postgresql://localhost:5432/test
     username: test
     password: test
-    driver-class-name: org.postgresql.Driver
 
-  jpa:
-    hibernate:
-      ddl-auto: validate
-    show-sql: true
-    open-in-view: false
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
-
-  # Kafka — fake values, auto-configuration disabled in slice tests
   kafka:
     bootstrap-servers: localhost:9092
-    consumer:
-      auto-offset-reset: earliest
 
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:8080/realms/test
-
-# Kafka topics — needed for KafkaOutboxPublisher bean wiring
-kafka:
-  topics:
-    user-created: user.created
-    user-updated: user.updated
-    user-activated: user.activated
-    user-deactivated: user.deactivated
-    role-assigned: user.role.assigned
-    role-revoked: user.role.revoked
-    user-deleted: user.deleted
-
-outbox:
-  batch-size: 50
-  polling-interval-ms: 5000
-
-# Keycloak — fake values, IIdentityProviderPort always mocked in tests
-KEYCLOAK_BASE_URL: http://localhost:8080
-KEYCLOAK_REALM: test
-KEYCLOAK_ADMIN_CLIENT_ID: test-client
-KEYCLOAK_ADMIN_CLIENT_SECRET: test-secret
+      client:
+        registration:
+          user-service:
+            client-secret: test-secret
+      provider:
+        keycloak:
+          token-uri: http://localhost:8080/realms/test/protocol/openid-connect/token
 
 feign:
   clients:
     org-service:
-      url: http://localhost:8083
+      url: http://localhost
 
-logging:
-  level:
-    root: WARN
-    org.dxc.userservice: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.flywaydb: INFO
+keycloak:
+  base-url: http://localhost:8080
+  realm: test
+  user-service-client:
+    id: user-service
+    secret: test-secret

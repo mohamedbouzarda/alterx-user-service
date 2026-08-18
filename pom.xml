@@ -137,17 +137,8 @@
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-circuitbreaker-resilience4j</artifactId>
 		</dependency>
-		<!-- Config Server client -->
-		<dependency>
-			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-starter-config</artifactId>
-		</dependency>
-		<!-- Service discovery (Eureka) -->
-		<dependency>
-			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
-		</dependency>
-		<!-- Feign — appel REST déclaratif vers les autres services -->
+
+		<!-- OpenFeign — appel REST déclaratif vers les autres services -->
 		<dependency>
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-openfeign</artifactId>
@@ -276,7 +267,6 @@
                 Overrides de sécurité pour des CVEs sur des dépendances
                 transitives non versionnées par le BOM Spring Boot/Cloud :
                 - bcprov-jdk18on (via spring-cloud-starter) : CVE-2025-14813
-                - xstream (via eureka-client) : CVE-2024-47072
                 - commons-fileupload (via feign-form-spring) : CVE-2025-48976
                 - postgresql jdbc driver : CVE-2026-54291
             -->
@@ -284,11 +274,6 @@
 				<groupId>org.bouncycastle</groupId>
 				<artifactId>bcprov-jdk18on</artifactId>
 				<version>1.80.2</version>
-			</dependency>
-			<dependency>
-				<groupId>com.thoughtworks.xstream</groupId>
-				<artifactId>xstream</artifactId>
-				<version>1.4.21</version>
 			</dependency>
 			<dependency>
 				<groupId>commons-fileupload</groupId>
@@ -370,6 +355,17 @@
 							<classifier>jakarta</classifier>
 						</path>
 					</annotationProcessorPaths>
+				</configuration>
+			</plugin>
+
+			<!-- Activate the "test" Spring profile so application-test.yml loads -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<spring.profiles.active>test</spring.profiles.active>
+					</systemPropertyVariables>
 				</configuration>
 			</plugin>
 

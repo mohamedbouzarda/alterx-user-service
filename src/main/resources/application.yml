@@ -1,23 +1,14 @@
 server:
-  port: 8082
+  port: ${SERVER_PORT}
 
 spring:
   application:
     name: user-service
 
-  cloud:
-    config:
-      enabled: false
-    discovery:
-      enabled: false
-  config:
-    import: "optional:configserver:"
-
   datasource:
-    url: ${SPRING_DATASOURCE_URL}
-    username: ${SPRING_DATASOURCE_USERNAME}
-    password: ${SPRING_DATASOURCE_PASSWORD}
-    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -27,7 +18,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: none
+      ddl-auto: validate
     show-sql: false
     open-in-view: false
     properties:
@@ -38,9 +29,9 @@ spring:
           batch_size: 25
 
   flyway:
-    enabled: true
+    validate-on-migrate: true
+    out-of-order: false
     locations: classpath:db/migration
-    baseline-on-migrate: false
 
   servlet:
     multipart:
@@ -76,8 +67,8 @@ spring:
         registration:
           user-service:
             provider: keycloak
-            client-id: user-service
-            client-secret: ${KEYCLOAK_ADMIN_CLIENT_SECRET}
+            client-id: ${keycloak.user-service-client.id}
+            client-secret: ${keycloak.user-service-client.secret}
             authorization-grant-type: client_credentials
             scope: org-service-access
         provider:
@@ -90,21 +81,14 @@ security:
   expected-audience: user-service
 
 # ── Keycloak Admin Client (KeycloakAdminConfig) ──────────────────────────────
-# These four env vars are injected via @Value in KeycloakAdminConfig.
-# They are resolved directly from OS environment variables by Spring Boot
-# (no yml mapping required).  Document them here for discoverability.
-#
-#   KEYCLOAK_BASE_URL            → e.g. http://localhost:8080
-#   KEYCLOAK_REALM               → alterx
-#   KEYCLOAK_ADMIN_CLIENT_ID     → user-service
-#   KEYCLOAK_ADMIN_CLIENT_SECRET → (client secret from Keycloak console)
-#
-# See docker/.env.example for the full list of required environment variables.
+# Bound via the `keycloak.*` block below (id/secret shared with the OAuth2
+# client-credentials registration above — same client, two use cases).
+# See .env.example for the full list of required environment variables.
 
 feign:
   clients:
     org-service:
-      url: ${ORG_SERVICE_URL:http://localhost:8083}
+      url: ${ORG_SERVICE_URL}
   client:
     config:
       default:
@@ -213,11 +197,6 @@ springdoc:
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: alpha
-    # OAuth2 Authorization Code flow — authenticates via Keycloak alterx realm
-    oauth:
-      client-id: swagger-ui
-      use-pkce-with-authorization-code-grant: true
-    oauth2-redirect-url: http://localhost:8082/swagger-ui/oauth2-redirect.html
   show-actuator: false
 
 logging:
@@ -234,7 +213,10 @@ logging:
     org.apache.kafka: WARN
     org.springframework.kafka: WARN
     kafka: WARN
-    # ── Eureka / Service Discovery ───────────────
-    com.netflix.discovery: WARN
-    com.netflix.eureka: WARN
-    org.springframework.cloud.netflix.eureka: WARN
+
+keycloak:
+  base-url: ${KEYCLOAK_BASE_URL}
+  realm: ${KEYCLOAK_REALM}
+  user-service-client:
+    id: ${KEYCLOAK_USER_SERVICE_CLIENT_ID}
+    secret: ${KEYCLOAK_USER_SERVICE_CLIENT_SECRET}

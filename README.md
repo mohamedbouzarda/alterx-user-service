@@ -110,7 +110,6 @@ All configuration is externalized via environment variables (see `src/main/resou
 | `KEYCLOAK_ADMIN_CLIENT_ID` | Keycloak client ID used for Admin API calls | — (required, `user-service`) |
 | `KEYCLOAK_ADMIN_CLIENT_SECRET` | Secret for the above client | — (required) |
 | `ORG_SERVICE_URL` | Base URL of `org-service` (Feign client) | `http://localhost:8083` |
-| `EUREKA_SERVER_URL` | Eureka discovery server URL | `http://localhost:8761/eureka` |
 
 Local Docker infrastructure ports (via `docker-compose.yml`):
 

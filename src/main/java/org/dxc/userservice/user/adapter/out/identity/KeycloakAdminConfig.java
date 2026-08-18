@@ -28,16 +28,16 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class KeycloakAdminConfig {
 
-    @Value("${KEYCLOAK_BASE_URL}")
+    @Value("${keycloak.base-url}")
     private String baseUrl;
 
-    @Value("${KEYCLOAK_REALM}")
+    @Value("${keycloak.realm}")
     private String realm;
 
-    @Value("${KEYCLOAK_ADMIN_CLIENT_ID}")
+    @Value("${keycloak.user-service-client.id}")
     private String clientId;
 
-    @Value("${KEYCLOAK_ADMIN_CLIENT_SECRET}")
+    @Value("${keycloak.user-service-client.secret}")
     private String clientSecret;
 
     @Bean
