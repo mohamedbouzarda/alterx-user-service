@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("User Aggregate Root")
 class UserTest {
 
-    // â”€â”€ Shared fixtures â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     private static final FirstName FIRST_NAME = FirstName.of("Fatima");
     private static final LastName LAST_NAME = LastName.of("Zahrae");
@@ -460,7 +459,7 @@ class UserTest {
             User sut = reconstituteInactiveUser();
             sut.activate();
 
-            sut.pullDomainEvents(); // first pull â€” clears the store
+            sut.pullDomainEvents(); // first pull ” clears the store
 
             assertThat(sut.pullDomainEvents()).isEmpty();
         }
