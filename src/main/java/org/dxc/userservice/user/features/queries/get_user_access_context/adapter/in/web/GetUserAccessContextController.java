@@ -20,7 +20,7 @@ import java.util.UUID;
  * Internal endpoint — called only by other microservices (currently
  * change-service, for team lead assignment validation), never by an
  * end-user client. Authorization is the realm role
- * {@code USER-SERVICE-INTERNAL-CALLER}, same mechanism as other
+ * {@code USER_SERVICE_INTERNAL_CALLER}, same mechanism as other
  * internal endpoints (see ARCHITECTURE_REVIEW_FINAL.md).
  *
  * <p>Mapped at {@code /users/{id}/access-context} — without the
@@ -42,14 +42,14 @@ public class GetUserAccessContextController {
     @Operation(summary = "Get a user's access context",
             description = "Returns minimal identity and authorization facts (id, active, roles). " +
                     "Internal endpoint — called by change-service using a client_credentials token " +
-                    "whose service-account holds the 'USER-SERVICE-INTERNAL-CALLER' realm role.")
+                    "whose service-account holds the 'USER_SERVICE_INTERNAL_CALLER' realm role.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "User found"),
             @ApiResponse(responseCode = "404", description = "User not found"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — 'USER-SERVICE-INTERNAL-CALLER' role required")
+            @ApiResponse(responseCode = "403", description = "Forbidden — 'USER_SERVICE_INTERNAL_CALLER' role required")
     })
     @GetMapping("/{id}/access-context")
-    @PreAuthorize("hasRole('USER-SERVICE-INTERNAL-CALLER')")
+    @PreAuthorize("hasRole('USER_SERVICE_INTERNAL_CALLER')")
     public ResponseEntity<UserAccessContextResponse> getAccessContext(@PathVariable UUID id) {
         return handler.handle(new GetUserAccessContextQuery(id))
                 .map(ResponseEntity::ok)

@@ -153,7 +153,7 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
         }
 
         @Test
-        @DisplayName("service token without USER-SERVICE-INTERNAL-CALLER role → 403")
+        @DisplayName("service token without USER_SERVICE_INTERNAL_CALLER role → 403")
         void should_return_403_when_role_is_missing() throws Exception {
             mockMvc.perform(get("/api/v1/users/by-team-ids")
                             .with(missingInternalCallerRoleJwt())

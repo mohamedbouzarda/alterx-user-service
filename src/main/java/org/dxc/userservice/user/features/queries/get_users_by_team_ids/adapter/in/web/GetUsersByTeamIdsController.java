@@ -23,7 +23,7 @@ import java.util.UUID;
 /**
  * Internal endpoint — called only by other microservices (currently org-service),
  * never by an end-user client. Authorization is a realm role
- * ({@code USER-SERVICE-INTERNAL-CALLER}) granted to the calling service's
+ * ({@code USER_SERVICE_INTERNAL_CALLER}) granted to the calling service's
  * service-account, using the same role-based mechanism as user-facing
  * endpoints — not an OAuth scope, which carries no authorization meaning in
  * this system (see ARCHITECTURE_REVIEW_FINAL.md).
@@ -42,14 +42,14 @@ public class GetUsersByTeamIdsController {
     @Operation(summary = "Get users by team IDs",
             description = "Returns a paginated list of users belonging to any of the given teams. " +
                     "Internal endpoint — called by org-service using a client_credentials token " +
-                    "whose service-account holds the 'USER-SERVICE-INTERNAL-CALLER' realm role. " +
+                    "whose service-account holds the 'USER_SERVICE_INTERNAL_CALLER' realm role. " +
                     "Optionally filtered by role.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Page of users returned"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — 'USER-SERVICE-INTERNAL-CALLER' role required")
+            @ApiResponse(responseCode = "403", description = "Forbidden — 'USER_SERVICE_INTERNAL_CALLER' role required")
     })
     @GetMapping("/by-team-ids")
-    @PreAuthorize("hasRole('USER-SERVICE-INTERNAL-CALLER')")
+    @PreAuthorize("hasRole('USER_SERVICE_INTERNAL_CALLER')")
     public ResponseEntity<PageResponse<UserSummaryResponse>> getByTeamIds(
             @RequestParam List<UUID> teamIds,
             @RequestParam(required = false) UserRole role,
