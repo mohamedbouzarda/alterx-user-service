@@ -13,11 +13,10 @@ import java.util.List;
  *   eventPublisher.publishAll(user.pullDomainEvents());
  * }</pre>
  *
- * <p>The infrastructure implementation ({@code OutboxEventPublisher}) maps each
- * {@link IDomainEvent} to its corresponding Integration Event and writes it to
- * the {@code outbox_events} table inside the same DB transaction.
- * A separate scheduled job ({@code KafkaOutboxPublisher}) then picks up
- * unpublished rows and sends them to Kafka.
+ * <p>The annotation-driven outbox adapter maps each annotated domain event to
+ * its corresponding integration event and writes it to the {@code outbox_events}
+ * table inside the same DB transaction. The outbox relay later publishes the
+ * persisted message to Kafka.
  *
  * <p>This port lives in the application layer — it has no Kafka dependency.
  * The domain remains completely decoupled from the message broker.

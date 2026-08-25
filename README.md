@@ -25,8 +25,8 @@ User identity microservice for the **AlterX** platform — manages user accounts
 - **Hexagonal architecture (Ports & Adapters) + CQRS** — every feature is a self-contained vertical slice (`domain / application / adapter/in / adapter/out`), with commands and queries fully separated.
 - **Keycloak-backed identity** — user accounts are provisioned in Keycloak via its Admin REST API; JWT bearer auth validates every request against the `alterx` realm.
 - **Bulk user import** — upload a `.csv` or `.json` file to create many users in one request (capped at `user-import.max-rows`).
-- **Account lifecycle emails via Kafka** — `user.created` and `user.password-reset-requested` events are consumed to trigger Keycloak's required actions (email verification / password setup).
-- **Domain events over Kafka via the Outbox pattern** — state changes are persisted transactionally and published asynchronously by a scheduled outbox publisher.
+- **Account lifecycle emails via Kafka** — this service consumes its own `USER_CREATED` and `PASSWORD_RESET_REQUESTED` events from `user.notification-event.v1` to trigger Keycloak required actions.
+- **Domain events over Kafka via the transactional Outbox pattern** — state changes and an outbox record commit atomically. A scheduled relay publishes the record to `user.notification-event.v1` with an `eventType` header, so downstream services can consume only the event types they own.
 - **Inter-service integration** — a Feign client (with Resilience4j circuit breaker, retry, and rate limiter) calls `org-service` to resolve team/department/campus hierarchy for a user.
 - **Typed, filterable queries** — QueryDSL-backed filtering and pagination on every list endpoint.
 - **OpenAPI/Swagger UI** with OAuth2 PKCE login for interactive testing.
@@ -38,7 +38,7 @@ User identity microservice for the **AlterX** platform — manages user accounts
 |---|---|
 | Java (JDK) | 21 |
 | Maven | 3.9+ (or use the bundled `./mvnw`) |
-| Docker & Docker Compose | for local PostgreSQL, Kafka, Keycloak, Mailhog |
+| Docker Compose | for the shared AlterX local platform environment |
 
 ## Installation
 
@@ -49,10 +49,12 @@ cd user-service
 
 # 2. Copy environment variables
 cp .env.example .env
-# adjust POSTGRES_*/KEYCLOAK_* values in .env if needed
+# adjust DB_*/KEYCLOAK_* values in .env if needed
 
-# 3. Start local infrastructure (PostgreSQL, Zookeeper, Kafka, Keycloak, Mailhog, Adminer, Kafka UI)
+# 3. Start the shared local platform environment from the sibling repository
+cd ../alterx-platform/local
 docker compose up -d
+cd ../../alterx-user-service
 
 # 4. Build the project
 ./mvnw clean install
@@ -60,7 +62,7 @@ docker compose up -d
 
 ## Usage
 
-The Spring Boot application runs outside Docker, against the containers started above.
+The Spring Boot application runs outside Docker, against the shared local platform environment.
 
 ```bash
 ./mvnw spring-boot:run
@@ -100,28 +102,20 @@ All configuration is externalized via environment variables (see `src/main/resou
 
 | Variable | Description | Default |
 |---|---|---|
-| `SPRING_DATASOURCE_URL` | PostgreSQL JDBC URL | — (required) |
-| `SPRING_DATASOURCE_USERNAME` | PostgreSQL username | — (required) |
-| `SPRING_DATASOURCE_PASSWORD` | PostgreSQL password | — (required) |
+| `DB_HOST` | PostgreSQL host | — (required) |
+| `DB_PORT` | PostgreSQL port | — (required) |
+| `DB_NAME` | PostgreSQL database name | — (required) |
+| `DB_USER` | PostgreSQL login role | — (required) |
+| `DB_PASSWORD` | PostgreSQL password | — (required) |
 | `KAFKA_BOOTSTRAP_SERVERS` | Kafka broker address | — (required) |
 | `KEYCLOAK_ISSUER_URI` | Keycloak realm issuer URI (JWT validation) | — (required) |
 | `KEYCLOAK_BASE_URL` | Keycloak base URL (Admin API calls) | — (required) |
 | `KEYCLOAK_REALM` | Keycloak realm name | — (required, `alterx`) |
-| `KEYCLOAK_ADMIN_CLIENT_ID` | Keycloak client ID used for Admin API calls | — (required, `user-service`) |
-| `KEYCLOAK_ADMIN_CLIENT_SECRET` | Secret for the above client | — (required) |
+| `KEYCLOAK_USER_SERVICE_CLIENT_ID` | Keycloak client ID used for Admin API calls | — (required, `user-service`) |
+| `KEYCLOAK_USER_SERVICE_CLIENT_SECRET` | Secret for the above client | — (required) |
 | `ORG_SERVICE_URL` | Base URL of `org-service` (Feign client) | `http://localhost:8083` |
 
-Local Docker infrastructure ports (via `docker-compose.yml`):
-
-| Service | Port |
-|---|---|
-| PostgreSQL | `5432` |
-| Kafka | `9092` |
-| Zookeeper | `2181` |
-| Keycloak | `8080` |
-| Mailhog (SMTP / UI) | `1025` / `8025` |
-| Adminer (DB UI) | `8888` |
-| Kafka UI | `8090` |
+The shared local platform's [local README](https://github.com/pfe-2026-org/alterx-platform/blob/main/local/README.md) documents its service URLs and operational commands.
 
 ## API Reference
 
@@ -176,14 +170,14 @@ user-service/
 │   │                   ├── in/web/       # REST controllers
 │   │                   ├── in/messaging/ # Kafka consumers
 │   │                   └── out/persistence/  # JPA/QueryDSL adapters
-│   └── shared/                   # cross-cutting config, outbox, security, Feign clients
+│   ├── outbox/                   # transactional outbox domain, relay, persistence, and retention
+│   └── shared/                   # cross-cutting config, security, and Feign clients
 ├── src/main/resources/
 │   ├── application.yml
-│   └── db/migration/             # Flyway migrations (V1 → V7)
+│   └── db/migration/             # Flyway migrations (V1 → V8)
 ├── src/test/java/                # mirrors main structure
-├── docker/                       # Postgres init scripts, Keycloak realm
-├── docker-compose.yml            # local infra: Postgres, Kafka, Keycloak, Mailhog, UIs
-└── scripts/seed_user_data.sql    # sample user seed data
+├── scripts/semgrep.sh            # pinned local and CI Semgrep command
+└── Dockerfile                    # layered, non-root runtime image
 ```
 
 Each feature slice follows a consistent hexagonal layout: a pure `domain` layer, an `application` layer exposing input/output ports, and `adapter` implementations for web, messaging, and persistence.

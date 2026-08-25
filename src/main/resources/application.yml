@@ -40,10 +40,14 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    listener:
+      # A service may start before all event-producing services. Consumers wait
+      # for their topic instead of failing the application context at startup.
+      missing-topics-fatal: false
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-      #acks: all
+      acks: all
       retries: 3
       properties:
         enable.idempotence: true
@@ -172,20 +176,30 @@ management:
       export:
         enabled: true
 
-kafka:
-  topics:
-    user-created: user.created
-    user-updated: user.updated
-    user-activated: user.activated
-    user-deactivated: user.deactivated
-    role-assigned: user.role.assigned
-    role-revoked: user.role.revoked
-    user-deleted: user.deleted
-    password-reset-requested: user.password-reset-requested
+app:
+  kafka:
+    topics:
+      produced:
+        notification-events: user.notification-event.v1
+      outbox-event-types:
+        USER_CREATED: ${app.kafka.topics.produced.notification-events}
+        USER_UPDATED: ${app.kafka.topics.produced.notification-events}
+        USER_ACTIVATED: ${app.kafka.topics.produced.notification-events}
+        USER_DEACTIVATED: ${app.kafka.topics.produced.notification-events}
+        USER_DELETED: ${app.kafka.topics.produced.notification-events}
+        ROLE_ASSIGNED: ${app.kafka.topics.produced.notification-events}
+        ROLE_REVOKED: ${app.kafka.topics.produced.notification-events}
+        PASSWORD_RESET_REQUESTED: ${app.kafka.topics.produced.notification-events}
 
 outbox:
-  batch-size: 50
-  polling-interval-ms: 5000
+  relay:
+    enabled: true
+    delay-ms: 5000
+  retention:
+    enabled: true
+    cron: "0 0 2 * * ?"
+    zone: UTC
+    days: 30
 
 user-import:
   max-rows: 500
