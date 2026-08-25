@@ -29,7 +29,7 @@ public class OpenApiConfig {
 
     private static final String SCHEME_NAME = "keycloak-oauth2";
 
-    @Value("${KEYCLOAK_BASE_URL:http://localhost:8080}")
+    @Value("${KEYCLOAK_BASE_URL:http://localhost:8081}")
     private String keycloakBaseUrl;
 
     @Value("${KEYCLOAK_REALM:alterx}")
