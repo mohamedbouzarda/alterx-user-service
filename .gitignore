@@ -1,7 +1,10 @@
 
 **/application-local.yml
 test-import.csv
-scripts/
+# Local scripts remain private; the pinned CI SAST wrapper is versioned so
+# developers and GitHub Actions run the same scan.
+scripts/*
+!scripts/semgrep.sh
 
 # ============================================================
 # JAVA / MAVEN

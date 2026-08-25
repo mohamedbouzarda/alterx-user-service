@@ -1,0 +1,392 @@
+# AlterX User Service — CI Pipeline
+#
+# Triggers on:
+#   - Pull requests to main (validation only, no push)
+#   - Push to main (full pipeline: test → build → scan → sign → push)
+#
+# Image registry: ghcr.io/pfe-2026-org/alterx-user-service
+# Architecture:   linux/arm64 (OCI Ampere A1 VMs)
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+    # Documentation-only commits do not change the runnable artifact. Avoid
+    # spending CI minutes building, scanning, signing, and publishing an image
+    # that is byte-for-byte equivalent to the previous release.
+    paths-ignore:
+      - README.md
+      - docs/**
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - README.md
+      - docs/**
+
+# Minimal permissions by default
+permissions:
+  contents: read
+
+# Cancel in-progress runs for the same branch/PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: pfe-2026-org/alterx-user-service
+  JAVA_VERSION: "21"
+
+jobs:
+  # Job 1: Test — compile, unit tests, integration tests
+  test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.2.2
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.7.1
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Build and test
+        run: bash ./mvnw -B verify --no-transfer-progress
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          retention-days: 7
+
+      - name: Upload verified application JAR
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: application-jar
+          path: target/*.jar
+          if-no-files-found: error
+          retention-days: 1
+
+  # Job 2: Security scan — secrets, dependencies, source code
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.2.2
+
+      # Secret scan (TruffleHog)
+      - name: TruffleHog — scan for secrets
+        uses: trufflesecurity/trufflehog@17456f8c7d042d8c82c9a8ca9e937231f9f42e26 # v3.95.2
+
+      # Fast source SAST. The wrapper pins the Semgrep image digest and is also
+      # the command developers run locally.
+      - name: Semgrep CE — scan Java and OWASP rules
+        run: ./scripts/semgrep.sh
+
+      # Populate Maven cache to prevent Trivy 429 Too Many Requests from Maven Central
+      - name: Setup Java
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.7.1
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'maven'
+
+      - name: Generate CycloneDX SBOM
+        run: bash ./mvnw org.cyclonedx:cyclonedx-maven-plugin:2.8.2:makeAggregateBom -DskipTests -B
+
+      # Block only the severity levels defined by the security policy. Keep
+      # reporting separate so Medium and lower findings remain visible without
+      # incorrectly failing this gate.
+      - name: Trivy — enforce SBOM vulnerability policy
+        uses: aquasecurity/trivy-action@c07df6fec6fa692e6fd1200d50aaa1fdd66f03c8 # v0.31.0
+        with:
+          scan-type: sbom
+          scan-ref: target/bom.json
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+      - name: Trivy — generate SBOM vulnerability report
+        if: always()
+        uses: aquasecurity/trivy-action@c07df6fec6fa692e6fd1200d50aaa1fdd66f03c8 # v0.31.0
+        with:
+          scan-type: sbom
+          scan-ref: target/bom.json
+          format: sarif
+          output: trivy-fs-results.sarif
+          exit-code: "0"
+
+      - name: Upload Trivy Report as Artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-security-report
+          path: trivy-fs-results.sarif
+          retention-days: 7
+
+  # Job 3: Build, scan, sign, and push the container image.
+  # Runs for pushes to main and version tags, never for pull requests.
+  build-and-push:
+    name: Build, Scan & Push Image
+    needs: [test, security-scan]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write           # Push to GHCR
+      id-token: write           # Cosign keyless signing via GitHub OIDC
+
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+      image-ref: ${{ steps.meta.outputs.tags }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.2.2
+
+      - name: Verify release tag targets main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin main
+          tag_commit="$(git rev-list -n 1 "$GITHUB_REF")"
+          main_commit="$(git rev-parse FETCH_HEAD)"
+          [ "$tag_commit" = "$main_commit" ] || {
+            echo "Release tag must target the current main commit." >&2
+            exit 1
+          }
+
+      - name: Download verified application JAR
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: application-jar
+          path: target
+
+      # Set up multi-arch build (ARM64 for OCI Ampere A1)
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.6.0
+        with:
+          platforms: linux/arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.10.0
+
+      # Authenticate to GHCR
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.4.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Image metadata (tags, labels)
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.7.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      # Build ARM64 image
+      - name: Build image (ARM64)
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.16.0
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          load: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          outputs: type=docker,dest=/tmp/image.tar
+
+      # Enforce the same High/Critical policy against the final image.
+      - name: Trivy — enforce image vulnerability policy
+        uses: aquasecurity/trivy-action@c07df6fec6fa692e6fd1200d50aaa1fdd66f03c8 # v0.31.0
+        with:
+          input: /tmp/image.tar
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+      - name: Trivy — generate image vulnerability report
+        if: always()
+        uses: aquasecurity/trivy-action@c07df6fec6fa692e6fd1200d50aaa1fdd66f03c8 # v0.31.0
+        with:
+          input: /tmp/image.tar
+          format: sarif
+          output: trivy-image-results.sarif
+          exit-code: "0"
+
+      - name: Upload Trivy Image Report as Artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-image-report
+          path: trivy-image-results.sarif
+          retention-days: 7
+
+      # Push the exact image artifact that passed the vulnerability scan.
+      - name: Push scanned image to GHCR
+        id: push
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          docker load --input /tmp/image.tar
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            output="$(docker push "$tag")"
+            printf '%s\n' "$output"
+            digest="$(sed -n 's/.*digest: \(sha256:[0-9a-f]*\).*/\1/p' <<< "$output" | tail -n 1)"
+            [ -n "$digest" ] || { echo "Unable to determine pushed image digest for $tag" >&2; exit 1; }
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          done <<< "$TAGS"
+
+      # Generate SBOM (Syft)
+      - name: Syft — generate SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.20.0
+        with:
+          file: /tmp/image.tar
+          format: cyclonedx-json
+          output-file: sbom.cyclonedx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom
+          path: sbom.cyclonedx.json
+          retention-days: 90
+
+      # Install Cosign
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.8.2
+
+      # Sign the image (keyless via GitHub OIDC)
+      - name: Cosign — sign image
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign sign --yes \
+            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${DIGEST}"
+
+      # Attest provenance
+      - name: Cosign — attest SBOM
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign attest --yes \
+            --predicate sbom.cyclonedx.json \
+            --type cyclonedx \
+            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${DIGEST}"
+
+      # Signing alone is not a gate. Verify the just-created keyless
+      # signature against this repository's GitHub Actions identity before the
+      # image can be considered eligible for GitOps promotion.
+      - name: Cosign — verify signer identity
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign verify \
+            --certificate-identity-regexp '^https://github\.com/pfe-2026-org/alterx-user-service/\.github/workflows/ci\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
+            --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+            "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${DIGEST}"
+
+      # Summary
+      - name: Print image reference
+        run: |
+          {
+            echo "## Image published"
+            echo ""
+            echo "**Image:** \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.push.outputs.digest }}\`"
+            echo "**Platform:** linux/arm64"
+            echo "**Signed:** ✅ Cosign keyless (GitHub OIDC)"
+            echo "**SBOM:** ✅ CycloneDX"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Promote the exact image that passed the preceding quality, vulnerability,
+  # signing, and signer-verification gates. Argo CD observes the resulting
+  # Git commit and performs the cluster rollout; this workflow never calls the
+  # Kubernetes API or holds cluster credentials.
+  promote-to-gitops:
+    name: Promote Verified Image
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Verify GitOps promotion credential
+        env:
+          PLATFORM_TOKEN: ${{ secrets.ALTERX_PLATFORM_PROMOTION_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$PLATFORM_TOKEN" ] || {
+            echo "ALTERX_PLATFORM_PROMOTION_TOKEN is required to promote verified images to alterx-platform." >&2
+            exit 1
+          }
+
+      - name: Check out AlterX platform
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.2.2
+        with:
+          repository: pfe-2026-org/alterx-platform
+          ref: main
+          token: ${{ secrets.ALTERX_PLATFORM_PROMOTION_TOKEN }}
+          path: alterx-platform
+          persist-credentials: true
+
+      - name: Promote verified digest
+        env:
+          DIGEST: ${{ needs.build-and-push.outputs.digest }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+            echo "Build did not return a valid SHA-256 image digest." >&2
+            exit 1
+          }
+
+          cd alterx-platform
+          values_file="gitops/charts/alterx-microservice/values-user-service.yaml"
+          grep -Fqx '  repository: ghcr.io/pfe-2026-org/alterx-user-service' "$values_file" \
+            || { echo "Unexpected User Service image repository." >&2; exit 1; }
+          grep -Eq '^  digest: "?(sha256:[0-9a-f]{64})?"?$' "$values_file" \
+            || { echo "Expected a mutable User Service digest field." >&2; exit 1; }
+
+          sed -i -E "s|^  digest: .*|  digest: \"${DIGEST}\"|" "$values_file"
+          sed -i -E '/^workload:/,/^[^[:space:]]/ s|^  enabled: false$|  enabled: true|' "$values_file"
+          git diff --check
+
+          if git diff --quiet -- "$values_file"; then
+            echo "The verified digest is already promoted."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$values_file"
+          git commit -m "chore(delivery): promote user-service image ${SOURCE_SHA:0:12}"
+          git push origin HEAD:main
