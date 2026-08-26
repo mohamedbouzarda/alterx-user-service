@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.features.queries.get_user_by_id.adapter.out;
 
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.entities.UserJpaEntity;
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.UserJpaEntity;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.user.features.queries.get_user_by_id.application.port.out.IGetUserByIdReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
 import org.springframework.stereotype.Repository;

@@ -1,9 +1,9 @@
 package org.dxc.userservice.user.features.queries.filter_users.adapter.out;
 
 import com.querydsl.core.types.Predicate;
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.predicates.UserPredicateBuilder;
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
-import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.predicates.UserPredicateBuilder;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
+import org.dxc.userservice.seedwork.query.pagination.PageQuery;
 import org.dxc.userservice.user.features.queries.filter_users.application.UserFilter;
 import org.dxc.userservice.user.features.queries.filter_users.application.port.out.IFilterUsersReadModel;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;

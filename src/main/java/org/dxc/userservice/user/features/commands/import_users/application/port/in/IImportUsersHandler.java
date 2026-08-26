@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.commands.import_users.application.port.in;
 
-import org.dxc.userservice.shared.application.ports.in.IBulkCommandHandler;
+import org.dxc.userservice.seedwork.application.ports.in.IBulkCommandHandler;
 import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersCommand;
 import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersResult;
 

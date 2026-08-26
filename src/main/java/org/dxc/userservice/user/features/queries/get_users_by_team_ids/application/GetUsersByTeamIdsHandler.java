@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.get_users_by_team_ids.application;
 
-import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.seedwork.query.pagination.PageResult;
 import org.dxc.userservice.user.features.queries.get_users_by_team_ids.application.port.in.IGetUsersByTeamIdsHandler;
 import org.dxc.userservice.user.features.queries.get_users_by_team_ids.application.port.out.IGetUsersByTeamIdsReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;

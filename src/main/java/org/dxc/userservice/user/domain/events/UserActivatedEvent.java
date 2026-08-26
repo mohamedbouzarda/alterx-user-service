@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.domain.events;
 
-import org.dxc.userservice.shared.domain.events.AbstractDomainEvent;
+import org.dxc.userservice.seedwork.domain.events.AbstractDomainEvent;
 
 import java.time.Instant;
 import java.util.UUID;

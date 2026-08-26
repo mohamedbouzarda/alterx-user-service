@@ -1,10 +1,10 @@
 package org.dxc.userservice.user.features.commands.create_user.application;
 
-import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
-import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
-import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
-import org.dxc.userservice.shared.application.ports.out.ITeamService;
-import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
+import org.dxc.userservice.seedwork.application.exceptions.DuplicateResourceException;
+import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.seedwork.application.ports.out.IEventPublisher;
+import org.dxc.userservice.seedwork.application.ports.out.ITeamService;
+import org.dxc.userservice.seedwork.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Birthday;

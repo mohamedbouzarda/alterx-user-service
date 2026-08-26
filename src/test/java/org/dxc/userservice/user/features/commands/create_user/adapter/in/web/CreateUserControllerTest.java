@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.commands.create_user.adapter.in.web;
 
-import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
+import org.dxc.userservice.seedwork.application.exceptions.DuplicateResourceException;
 import org.dxc.userservice.user.features.AbstractControllerTest;
 import org.dxc.userservice.user.features.commands.create_user.application.port.in.ICreateUserHandler;
 import org.junit.jupiter.api.DisplayName;

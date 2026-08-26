@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.get_users_by_role.application;
 
-import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.seedwork.query.pagination.PageQuery;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 

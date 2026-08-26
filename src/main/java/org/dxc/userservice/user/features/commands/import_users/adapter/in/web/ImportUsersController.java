@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
-import org.dxc.userservice.shared.application.exceptions.BadRequestException;
+import org.dxc.userservice.seedwork.application.exceptions.BadRequestException;
 import org.dxc.userservice.user.features.commands.import_users.adapter.in.parser.IUserFileParser;
 import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersCommand;
 import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersCommand.UserImportRow;

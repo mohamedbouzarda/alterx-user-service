@@ -3,8 +3,8 @@ package org.dxc.userservice.outbox.features.commands.create_outbox_event.adapter
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.dxc.userservice.outbox.features.commands.create_outbox_event.application.CreateOutboxEventCommand;
 import org.dxc.userservice.outbox.features.commands.create_outbox_event.application.port.in.ICreateOutboxEventHandler;
-import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
-import org.dxc.userservice.shared.domain.events.IDomainEvent;
+import org.dxc.userservice.seedwork.application.ports.out.IEventPublisher;
+import org.dxc.userservice.seedwork.domain.events.IDomainEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.BeanCreationException;

@@ -1,11 +1,11 @@
 package org.dxc.userservice.user.features.commands.import_users.application;
 
-import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
-import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
-import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
-import org.dxc.userservice.shared.application.ports.out.ITeamService;
-import org.dxc.userservice.shared.domain.exceptions.InvalidValueObjectException;
-import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
+import org.dxc.userservice.seedwork.application.exceptions.DuplicateResourceException;
+import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.seedwork.application.ports.out.IEventPublisher;
+import org.dxc.userservice.seedwork.application.ports.out.ITeamService;
+import org.dxc.userservice.seedwork.domain.exceptions.InvalidValueObjectException;
+import org.dxc.userservice.seedwork.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.repository.IUserRepository;

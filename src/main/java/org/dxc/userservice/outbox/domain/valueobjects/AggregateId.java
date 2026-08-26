@@ -1,7 +1,7 @@
 package org.dxc.userservice.outbox.domain.valueobjects;
 
 import org.dxc.userservice.outbox.domain.policy.DomainConstraints;
-import org.dxc.userservice.shared.domain.exceptions.InvalidValueObjectException;
+import org.dxc.userservice.seedwork.domain.exceptions.InvalidValueObjectException;
 
 import java.util.Objects;
 

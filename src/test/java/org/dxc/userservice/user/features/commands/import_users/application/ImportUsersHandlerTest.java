@@ -1,15 +1,13 @@
 package org.dxc.userservice.user.features.commands.import_users.application;
 
-import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
-import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
-import org.dxc.userservice.shared.application.ports.out.ITeamService;
-import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
+import org.dxc.userservice.seedwork.application.ports.out.IEventPublisher;
+import org.dxc.userservice.seedwork.application.ports.out.ITeamService;
+import org.dxc.userservice.seedwork.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Email;
 import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
 import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersCommand.UserImportRow;
-import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersResult.ImportRowFailure;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

@@ -1,8 +1,8 @@
 package org.dxc.userservice.user.features.queries.get_user_hierarchy.application;
 
-import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
-import org.dxc.userservice.shared.application.ports.out.ITeamService;
-import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
+import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.seedwork.application.ports.out.ITeamService;
+import org.dxc.userservice.seedwork.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.features.queries.get_user_hierarchy.application.port.in.IGetUserHierarchyHandler;
 import org.dxc.userservice.user.features.queries.get_user_hierarchy.application.port.out.IGetUserHierarchyReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserHierarchyResponse;

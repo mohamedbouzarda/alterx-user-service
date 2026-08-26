@@ -10,7 +10,7 @@ import org.dxc.userservice.outbox.features.commands.mark_outbox_event_published.
 import org.dxc.userservice.outbox.features.commands.mark_outbox_event_published.application.port.in.IMarkOutboxEventPublishedHandler;
 import org.dxc.userservice.outbox.features.queries.get_unpublished_events.application.GetUnpublishedEventsQuery;
 import org.dxc.userservice.outbox.features.queries.get_unpublished_events.application.port.in.IGetUnpublishedEventsHandler;
-import org.dxc.userservice.shared.config.KafkaTopicProperties;
+import org.dxc.userservice.config.KafkaTopicProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

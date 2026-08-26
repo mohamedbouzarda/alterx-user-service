@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.features.queries.get_users_by_role.adapter.out;
 
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
-import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
+import org.dxc.userservice.seedwork.query.pagination.PageQuery;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.out.IGetUsersByRoleReadModel;

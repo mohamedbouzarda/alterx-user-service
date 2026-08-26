@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.features.queries.get_deleted_users.application;
 
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.entities.UserJpaEntity;
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.UserJpaEntity;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

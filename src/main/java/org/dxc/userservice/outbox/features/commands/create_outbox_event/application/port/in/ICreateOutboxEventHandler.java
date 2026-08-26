@@ -1,7 +1,7 @@
 package org.dxc.userservice.outbox.features.commands.create_outbox_event.application.port.in;
 
 import org.dxc.userservice.outbox.features.commands.create_outbox_event.application.CreateOutboxEventCommand;
-import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
+import org.dxc.userservice.seedwork.application.ports.in.IReturnCommandHandler;
 
 import java.util.UUID;
 

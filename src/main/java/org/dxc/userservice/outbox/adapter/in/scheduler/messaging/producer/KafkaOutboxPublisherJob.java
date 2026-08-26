@@ -3,7 +3,7 @@ package org.dxc.userservice.outbox.adapter.in.scheduler.messaging.producer;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.apache.kafka.clients.producer.ProducerRecord;
 
-import org.dxc.userservice.shared.config.KafkaTopicProperties;
+import org.dxc.userservice.config.KafkaTopicProperties;
 import org.dxc.userservice.outbox.domain.entities.OutboxEvent;
 import org.dxc.userservice.outbox.features.commands.mark_outbox_event_published.application.MarkOutboxEventPublishedCommand;
 import org.dxc.userservice.outbox.features.commands.mark_outbox_event_published.application.port.in.IMarkOutboxEventPublishedHandler;

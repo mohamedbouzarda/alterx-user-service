@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.features;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.dxc.userservice.shared.adapter.out.config.SecurityConfig;
+import org.dxc.userservice.config.SecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;

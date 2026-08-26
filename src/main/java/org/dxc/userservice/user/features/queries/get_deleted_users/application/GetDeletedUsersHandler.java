@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.get_deleted_users.application;
 
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.user.features.queries.get_deleted_users.application.port.in.IGetDeletedUsersHandler;
 
 import java.util.List;

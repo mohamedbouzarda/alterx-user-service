@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.features.queries.get_user_access_context.adapter.out;
 
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.entities.UserJpaEntity;
-import org.dxc.userservice.shared.adapter.out.persistence.jpa.repositories.IUserJpaRepository;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.UserJpaEntity;
+import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.get_user_access_context.application.port.out.IGetUserAccessContextReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserAccessContextResponse;
