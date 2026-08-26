@@ -26,6 +26,8 @@ public interface IUserJpaRepository
 
     Optional<UserJpaEntity> findByEmail(String email);
 
+    Optional<UserJpaEntity> findByExternalAuthId(String externalAuthId);
+
     boolean existsByEmail(String email);
 
     // ── Read-side — role queries with projections ─────────────────────────────

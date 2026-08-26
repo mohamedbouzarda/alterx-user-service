@@ -1,0 +1,12 @@
+package org.dxc.userservice.user.features.queries.get_current_user.application.port.in;
+
+import org.dxc.userservice.seedwork.application.ports.in.IQueryHandler;
+import org.dxc.userservice.user.features.queries.get_current_user.application.GetCurrentUserQuery;
+import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+
+/**
+ * Input port for retrieving the authenticated caller's profile summary.
+ */
+public interface IGetCurrentUserHandler
+        extends IQueryHandler<UserSummaryResponse, GetCurrentUserQuery> {
+}
