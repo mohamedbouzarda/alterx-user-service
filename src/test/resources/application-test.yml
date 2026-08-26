@@ -2,14 +2,6 @@ server:
   port: 0
 
 spring:
-  cloud:
-    config:
-      enabled: false
-      import-check:
-        enabled: false
-  config:
-    import: "optional:configserver:"
-
   datasource:
     url: jdbc:postgresql://localhost:5432/test
     username: test
