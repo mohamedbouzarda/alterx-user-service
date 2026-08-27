@@ -1,11 +1,12 @@
 package org.dxc.userservice.user.features.queries.get_current_user.adapter.in.web;
 
 import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.AbstractControllerTest;
 import org.dxc.userservice.user.features.queries.get_current_user.application.GetCurrentUserQuery;
+import org.dxc.userservice.user.features.queries.get_current_user.application.dto.CurrentUserResponse;
 import org.dxc.userservice.user.features.queries.get_current_user.application.port.in.IGetCurrentUserHandler;
-import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -16,6 +17,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.mockito.Mockito.verify;
@@ -36,20 +38,23 @@ class GetCurrentUserControllerTest extends AbstractControllerTest {
     private IGetCurrentUserHandler handler;
 
     @Test
-    @DisplayName("given an authenticated caller when requested then returns the caller summary")
-    void given_authenticated_caller_when_requested_then_returns_caller_summary() throws Exception {
-        UserSummaryResponse response = new UserSummaryResponse(
+    @DisplayName("given an authenticated caller when requested then returns the caller profile and roles")
+    void given_authenticated_caller_when_requested_then_returns_caller_profile_and_roles() throws Exception {
+        CurrentUserResponse response = new CurrentUserResponse(
                 UUID.randomUUID(), "Alice", "Durand", "alice@example.com",
-                "+33612345678", UserStatus.ACTIVE, Instant.EPOCH, UUID.randomUUID());
-        when(handler.handle(new GetCurrentUserQuery(EXTERNAL_AUTH_ID))).thenReturn(response);
+                "+33612345678", UserStatus.ACTIVE, Instant.EPOCH, UUID.randomUUID(),
+                List.of(UserRole.CHANGE_LEAD));
+        when(handler.handle(new GetCurrentUserQuery(EXTERNAL_AUTH_ID, Set.of(UserRole.CHANGE_LEAD))))
+                .thenReturn(response);
 
         mockMvc.perform(get("/api/v1/users/me").with(authenticatedUserJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(response.id().toString()))
                 .andExpect(jsonPath("$.firstName").value("Alice"))
-                .andExpect(jsonPath("$.email").value("alice@example.com"));
+                .andExpect(jsonPath("$.email").value("alice@example.com"))
+                .andExpect(jsonPath("$.roles[0]").value("CHANGE_LEAD"));
 
-        verify(handler).handle(new GetCurrentUserQuery(EXTERNAL_AUTH_ID));
+        verify(handler).handle(new GetCurrentUserQuery(EXTERNAL_AUTH_ID, Set.of(UserRole.CHANGE_LEAD)));
     }
 
     @Test
@@ -64,7 +69,7 @@ class GetCurrentUserControllerTest extends AbstractControllerTest {
     @Test
     @DisplayName("given no matching local user when requested then returns not found")
     void given_missing_local_user_when_requested_then_returns_not_found() throws Exception {
-        when(handler.handle(new GetCurrentUserQuery(EXTERNAL_AUTH_ID)))
+        when(handler.handle(new GetCurrentUserQuery(EXTERNAL_AUTH_ID, Set.of(UserRole.CHANGE_LEAD))))
                 .thenThrow(new ResourceNotFoundException("User", EXTERNAL_AUTH_ID));
 
         mockMvc.perform(get("/api/v1/users/me").with(authenticatedUserJwt()))
