@@ -67,8 +67,8 @@ public class TeamServiceOpenfeign implements ITeamService {
     }
 
     public Optional<TeamHierarchyResponse> getTeamHierarchyFallback(String teamId, Throwable ex) {
-        log.warn("org-service unavailable for hierarchy of teamId [{}] — returning empty. Cause: {}",
-                teamId, ex.getMessage());
+        log.warn("org-service unavailable for hierarchy of teamId [{}] — returning empty. Cause: {}: {}",
+                teamId, ex.getClass().getSimpleName(), ex.getMessage());
         return Optional.empty();
     }
 }

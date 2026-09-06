@@ -77,7 +77,13 @@ spring:
             scope: org-service-access
         provider:
           keycloak:
-            token-uri: ${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/token
+            # Same fallback as resourceserver.jwt.issuer-uri above (and the
+            # local-profile override) — without a default here, a missing
+            # KEYCLOAK_ISSUER_URI env var left this as a literal unresolved
+            # placeholder string, which isn't a valid absolute URI and broke
+            # every outbound client_credentials token request (silently,
+            # since the CircuitBreaker fallback on the caller swallows it).
+            token-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/alterx}/protocol/openid-connect/token
 
 # Audience this service expects on INCOMING tokens (validated in SecurityConfig).
 # A token whose `aud` claim does not contain this value is rejected.
