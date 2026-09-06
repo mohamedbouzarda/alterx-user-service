@@ -21,7 +21,7 @@
          ================================================================ -->
 	<groupId>org.dxc</groupId>
 	<artifactId>user-service</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>user-service</name>
 	<description>User Identity Service — DDD / CQRS / Hexagonal Architecture</description>
 
