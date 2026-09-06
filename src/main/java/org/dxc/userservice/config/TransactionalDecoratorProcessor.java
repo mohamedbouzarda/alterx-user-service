@@ -1,9 +1,9 @@
 package org.dxc.userservice.config;
 
 import org.aopalliance.intercept.MethodInterceptor;
-import org.dxc.userservice.seedwork.application.ports.in.IBulkCommandHandler;
-import org.dxc.userservice.seedwork.application.ports.in.IReturnCommandHandler;
-import org.dxc.userservice.seedwork.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IBulkCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanPostProcessor;

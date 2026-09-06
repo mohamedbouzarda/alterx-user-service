@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.get_users_by_team_ids.adapter.in.web;
 
-import org.dxc.userservice.seedwork.query.pagination.PageResult;
+import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.AbstractControllerTest;

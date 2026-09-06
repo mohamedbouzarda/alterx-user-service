@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.get_user_by_email.application;
 
-import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.user.domain.valueobjects.Email;
 import org.dxc.userservice.user.features.queries.get_user_by_email.application.port.in.IGetUserByEmailHandler;
 import org.dxc.userservice.user.features.queries.get_user_by_email.application.port.out.IGetUserByEmailReadModel;

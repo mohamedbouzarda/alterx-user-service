@@ -1,6 +1,6 @@
 package org.dxc.userservice.outbox.features.commands.cleanup_published_outbox_events.application.port.in;
 
-import org.dxc.userservice.seedwork.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
 import org.dxc.userservice.outbox.features.commands.cleanup_published_outbox_events.application.CleanupPublishedOutboxEventsCommand;
 
 /**

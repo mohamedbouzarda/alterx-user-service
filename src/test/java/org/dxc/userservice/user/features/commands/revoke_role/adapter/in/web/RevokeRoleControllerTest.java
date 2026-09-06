@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.features.commands.revoke_role.adapter.in.web;
 
-import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
-import org.dxc.userservice.seedwork.domain.exceptions.InvalidEntityStateTransitionException;
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.domain.exceptions.InvalidEntityStateTransitionException;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.features.AbstractControllerTest;
 import org.dxc.userservice.user.features.commands.revoke_role.application.port.in.IRevokeRoleHandler;

@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.features.queries.get_user_hierarchy.adapter.out;
 
 import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
-import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.user.features.queries.get_user_hierarchy.application.port.out.IGetUserHierarchyReadModel;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;

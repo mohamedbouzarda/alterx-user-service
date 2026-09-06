@@ -1,9 +1,8 @@
 package org.dxc.userservice.user.adapter.out.persistance.jpa.writes;
 
 import org.dxc.userservice.config.AuditorAwareConfig;
-import org.dxc.userservice.seedwork.adapter.out.persistence.jpa.AbstractJpaIntegrationTest;
+import org.dxc.userservice.shared.adapter.out.persistence.jpa.AbstractJpaIntegrationTest;
 import org.dxc.userservice.user.adapter.out.persistance.jpa.mapper.UserMapperImpl;
-import org.dxc.userservice.user.adapter.out.persistance.jpa.writes.UserWriteJpaRepositoryAdapter;
 import org.dxc.userservice.user.domain.entities.User;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;

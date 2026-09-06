@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.commands.import_users.adapter.in.web;
 
-import org.dxc.userservice.seedwork.application.exceptions.BadRequestException;
+import org.dxc.userservice.shared.application.exceptions.BadRequestException;
 import org.dxc.userservice.user.features.AbstractControllerTest;
 import org.dxc.userservice.user.features.commands.import_users.adapter.in.parser.CsvUserFileParser;
 import org.dxc.userservice.user.features.commands.import_users.adapter.in.parser.JsonUserFileParser;

@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.shared.dto;
 
-import org.dxc.userservice.seedwork.query.dtos.TeamHierarchyResponse;
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 
 import java.util.UUID;
 

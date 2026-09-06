@@ -3,7 +3,7 @@ package org.dxc.userservice.outbox.features.commands.mark_outbox_event_published
 import org.dxc.userservice.outbox.domain.entities.OutboxEvent;
 import org.dxc.userservice.outbox.domain.repository.IOutboxEventRepository;
 import org.dxc.userservice.outbox.features.commands.mark_outbox_event_published.application.port.in.IMarkOutboxEventPublishedHandler;
-import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 
 /**
  * Application handler for the mark outbox event published use case.

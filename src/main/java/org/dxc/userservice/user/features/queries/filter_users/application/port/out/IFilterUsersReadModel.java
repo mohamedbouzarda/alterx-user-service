@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.filter_users.application.port.out;
 
-import org.dxc.userservice.seedwork.query.pagination.PageQuery;
+import org.dxc.userservice.shared.query.pagination.PageQuery;
 import org.dxc.userservice.user.features.queries.filter_users.application.UserFilter;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.springframework.data.domain.Page;

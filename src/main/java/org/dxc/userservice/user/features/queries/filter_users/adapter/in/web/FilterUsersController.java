@@ -7,12 +7,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
-import org.dxc.userservice.seedwork.application.exceptions.BadRequestException;
-import org.dxc.userservice.seedwork.query.pagination.PageQuery;
-import org.dxc.userservice.seedwork.query.pagination.PageResponse;
-import org.dxc.userservice.seedwork.query.pagination.PageResult;
-import org.dxc.userservice.seedwork.query.pagination.SortQuery;
-import org.dxc.userservice.seedwork.query.pagination.UserSortField;
+import org.dxc.userservice.shared.application.exceptions.BadRequestException;
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.shared.query.pagination.PageResponse;
+import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.shared.query.pagination.SortQuery;
+import org.dxc.userservice.shared.query.pagination.UserSortField;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 

@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.shared.dto;
 
-import org.dxc.userservice.seedwork.query.dtos.TeamResponse;
+import org.dxc.userservice.shared.query.dtos.TeamResponse;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 

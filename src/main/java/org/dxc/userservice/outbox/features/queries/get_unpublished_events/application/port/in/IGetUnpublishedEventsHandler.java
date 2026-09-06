@@ -2,7 +2,7 @@ package org.dxc.userservice.outbox.features.queries.get_unpublished_events.appli
 
 import org.dxc.userservice.outbox.domain.entities.OutboxEvent;
 import org.dxc.userservice.outbox.features.queries.get_unpublished_events.application.GetUnpublishedEventsQuery;
-import org.dxc.userservice.seedwork.application.ports.in.IQueryHandler;
+import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
 
 import java.util.List;
 

@@ -1,10 +1,10 @@
 package org.dxc.userservice.config;
 
-import org.dxc.userservice.seedwork.application.ports.in.IBulkCommandHandler;
-import org.dxc.userservice.seedwork.application.ports.in.IEventDrivenHandler;
-import org.dxc.userservice.seedwork.application.ports.in.IQueryHandler;
-import org.dxc.userservice.seedwork.application.ports.in.IReturnCommandHandler;
-import org.dxc.userservice.seedwork.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IBulkCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IEventDrivenHandler;
+import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
+import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;

@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.commands.assign_role.application.port.in;
 
-import org.dxc.userservice.seedwork.application.ports.in.IVoidCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IVoidCommandHandler;
 import org.dxc.userservice.user.features.commands.assign_role.application.AssignRoleCommand;
 
 /**

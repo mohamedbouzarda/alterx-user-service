@@ -2,7 +2,7 @@ package org.dxc.userservice.user.adapter.out.persistance.jpa.entities;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.dxc.userservice.seedwork.adapter.out.persistence.jpa.entity.BaseJpaEntity;
+import org.dxc.userservice.shared.adapter.out.persistence.jpa.entity.BaseJpaEntity;
 import org.dxc.userservice.user.domain.constraint.DomainConstraints;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;

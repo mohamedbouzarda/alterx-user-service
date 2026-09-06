@@ -4,7 +4,7 @@ import org.dxc.userservice.outbox.domain.valueobjects.AggregateId;
 import org.dxc.userservice.outbox.domain.valueobjects.EventType;
 import org.dxc.userservice.outbox.domain.valueobjects.OccurredOn;
 import org.dxc.userservice.outbox.domain.valueobjects.Payload;
-import org.dxc.userservice.seedwork.domain.exceptions.InvalidEntityStateTransitionException;
+import org.dxc.userservice.shared.domain.exceptions.InvalidEntityStateTransitionException;
 
 import java.time.Instant;
 import java.util.UUID;

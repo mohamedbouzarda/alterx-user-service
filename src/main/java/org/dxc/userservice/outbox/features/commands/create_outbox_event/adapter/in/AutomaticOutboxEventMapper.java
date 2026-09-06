@@ -1,6 +1,6 @@
 package org.dxc.userservice.outbox.features.commands.create_outbox_event.adapter.in;
 
-import org.dxc.userservice.seedwork.domain.events.IDomainEvent;
+import org.dxc.userservice.shared.domain.events.IDomainEvent;
 
 /**
  * Marker used by {@link PublishToOutbox} to select strict automatic record mapping.

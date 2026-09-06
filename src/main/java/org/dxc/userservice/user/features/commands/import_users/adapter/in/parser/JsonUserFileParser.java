@@ -2,7 +2,7 @@ package org.dxc.userservice.user.features.commands.import_users.adapter.in.parse
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.dxc.userservice.seedwork.application.exceptions.BadRequestException;
+import org.dxc.userservice.shared.application.exceptions.BadRequestException;
 import org.dxc.userservice.user.features.commands.import_users.application.ImportUsersCommand.UserImportRow;
 import org.springframework.stereotype.Component;
 

@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.filter_users.application;
 
-import org.dxc.userservice.seedwork.query.pagination.PageQuery;
+import org.dxc.userservice.shared.query.pagination.PageQuery;
 
 /**
  * Query carrying filter and pagination parameters for FilterUsers.

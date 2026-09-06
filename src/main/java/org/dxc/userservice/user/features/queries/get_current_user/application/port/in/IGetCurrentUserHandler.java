@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.get_current_user.application.port.in;
 
-import org.dxc.userservice.seedwork.application.ports.in.IQueryHandler;
+import org.dxc.userservice.shared.application.ports.in.IQueryHandler;
 import org.dxc.userservice.user.features.queries.get_current_user.application.GetCurrentUserQuery;
 import org.dxc.userservice.user.features.queries.get_current_user.application.dto.CurrentUserResponse;
 

@@ -1,6 +1,6 @@
 package org.dxc.userservice.config;
 
-import org.dxc.userservice.seedwork.adapter.out.persistence.jpa.entity.BaseJpaEntity;
+import org.dxc.userservice.shared.adapter.out.persistence.jpa.entity.BaseJpaEntity;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.AuditorAware;

@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.filter_users.adapter.in.web;
 
-import org.dxc.userservice.seedwork.query.pagination.PageResult;
+import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.AbstractControllerTest;
 import org.dxc.userservice.user.features.queries.filter_users.application.port.in.IFilterUsersHandler;

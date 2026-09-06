@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.domain.entities;
 
-import org.dxc.userservice.seedwork.domain.events.IDomainEvent;
-import org.dxc.userservice.seedwork.domain.exceptions.InvalidEntityStateTransitionException;
+import org.dxc.userservice.shared.domain.events.IDomainEvent;
+import org.dxc.userservice.shared.domain.exceptions.InvalidEntityStateTransitionException;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.domain.events.*;

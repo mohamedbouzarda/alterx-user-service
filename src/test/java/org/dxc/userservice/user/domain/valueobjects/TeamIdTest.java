@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.domain.valueobjects;
 
-import org.dxc.userservice.seedwork.domain.exceptions.InvalidValueObjectException;
+import org.dxc.userservice.shared.domain.exceptions.InvalidValueObjectException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

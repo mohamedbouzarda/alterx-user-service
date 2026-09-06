@@ -1,7 +1,7 @@
 package org.dxc.userservice.user.features.queries.get_users_by_team_ids.application;
 
-import org.dxc.userservice.seedwork.query.pagination.PageQuery;
-import org.dxc.userservice.seedwork.query.pagination.PageResult;
+import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.get_users_by_team_ids.application.port.out.IGetUsersByTeamIdsReadModel;

@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.commands.create_user.application.port.in;
 
-import org.dxc.userservice.seedwork.application.ports.in.IReturnCommandHandler;
+import org.dxc.userservice.shared.application.ports.in.IReturnCommandHandler;
 import org.dxc.userservice.user.features.commands.create_user.application.CreateUserCommand;
 
 import java.util.UUID;

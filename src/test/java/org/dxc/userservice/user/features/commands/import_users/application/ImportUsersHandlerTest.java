@@ -1,8 +1,8 @@
 package org.dxc.userservice.user.features.commands.import_users.application;
 
-import org.dxc.userservice.seedwork.application.ports.out.IEventPublisher;
-import org.dxc.userservice.seedwork.application.ports.out.ITeamService;
-import org.dxc.userservice.seedwork.query.dtos.TeamHierarchyResponse;
+import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
+import org.dxc.userservice.shared.application.ports.out.ITeamService;
+import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.domain.valueobjects.Email;

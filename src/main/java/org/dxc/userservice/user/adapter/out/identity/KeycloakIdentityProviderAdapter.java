@@ -1,8 +1,8 @@
 package org.dxc.userservice.user.adapter.out.identity;
 
 import jakarta.ws.rs.core.Response;
-import org.dxc.userservice.seedwork.application.exceptions.DuplicateResourceException;
-import org.dxc.userservice.seedwork.application.exceptions.ResourceNotFoundException;
+import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
+import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.valueobjects.Email;
 import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;

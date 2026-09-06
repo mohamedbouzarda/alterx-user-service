@@ -1,6 +1,6 @@
 package org.dxc.userservice.outbox.features.commands.create_outbox_event.adapter.in;
 
-import org.dxc.userservice.seedwork.domain.events.IDomainEvent;
+import org.dxc.userservice.shared.domain.events.IDomainEvent;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

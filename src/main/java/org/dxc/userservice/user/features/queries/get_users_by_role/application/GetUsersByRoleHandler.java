@@ -1,6 +1,6 @@
 package org.dxc.userservice.user.features.queries.get_users_by_role.application;
 
-import org.dxc.userservice.seedwork.query.pagination.PageResult;
+import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.in.IGetUsersByRoleHandler;
 import org.dxc.userservice.user.features.queries.get_users_by_role.application.port.out.IGetUsersByRoleReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
