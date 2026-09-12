@@ -68,27 +68,29 @@ public interface IUserJpaRepository
     // ── Read-side — filter query with projections (used by FilterUsers) ───────
 
     @Query("""
-            SELECT u.id              AS id,
-                   u.firstName       AS firstName,
-                   u.lastName        AS lastName,
-                   u.email           AS email,
-                   u.phone           AS phone,
-                   u.status          AS status,
-                   u.domainCreatedAt AS createdAt,
-                   u.teamId          AS teamId
+            SELECT u.id                 AS id,
+                   u.firstName          AS firstName,
+                   u.lastName           AS lastName,
+                   u.email              AS email,
+                   u.phone              AS phone,
+                   u.status             AS status,
+                   u.domainCreatedAt    AS createdAt,
+                   u.teamId             AS teamId,
+                   u.profilePicturePath AS profilePicturePath
             FROM UserJpaEntity u
             """)
     Page<IUserSummaryProjection> findAllSummaries(Pageable pageable);
 
     @Query("""
-            SELECT u.id              AS id,
-                   u.firstName       AS firstName,
-                   u.lastName        AS lastName,
-                   u.email           AS email,
-                   u.phone           AS phone,
-                   u.status          AS status,
-                   u.domainCreatedAt AS createdAt,
-                   u.teamId          AS teamId
+            SELECT u.id                 AS id,
+                   u.firstName          AS firstName,
+                   u.lastName           AS lastName,
+                   u.email              AS email,
+                   u.phone              AS phone,
+                   u.status             AS status,
+                   u.domainCreatedAt    AS createdAt,
+                   u.teamId             AS teamId,
+                   u.profilePicturePath AS profilePicturePath
             FROM UserJpaEntity u
             WHERE u.id IN :ids
             """)
@@ -123,14 +125,15 @@ public interface IUserJpaRepository
     // ── Read-side — by team IDs (used by GetUsersByTeamIds) ──────────────────
 
     @Query("""
-            SELECT u.id              AS id,
-                   u.firstName       AS firstName,
-                   u.lastName        AS lastName,
-                   u.email           AS email,
-                   u.phone           AS phone,
-                   u.status          AS status,
-                   u.domainCreatedAt AS createdAt,
-                   u.teamId          AS teamId
+            SELECT u.id                 AS id,
+                   u.firstName          AS firstName,
+                   u.lastName           AS lastName,
+                   u.email              AS email,
+                   u.phone              AS phone,
+                   u.status             AS status,
+                   u.domainCreatedAt    AS createdAt,
+                   u.teamId             AS teamId,
+                   u.profilePicturePath AS profilePicturePath
             FROM UserJpaEntity u
             WHERE u.teamId IN :teamIds
             """)
@@ -139,14 +142,15 @@ public interface IUserJpaRepository
             Pageable pageable);
 
     @Query("""
-            SELECT u.id              AS id,
-                   u.firstName       AS firstName,
-                   u.lastName        AS lastName,
-                   u.email           AS email,
-                   u.phone           AS phone,
-                   u.status          AS status,
-                   u.domainCreatedAt AS createdAt,
-                   u.teamId          AS teamId
+            SELECT u.id                 AS id,
+                   u.firstName          AS firstName,
+                   u.lastName           AS lastName,
+                   u.email              AS email,
+                   u.phone              AS phone,
+                   u.status             AS status,
+                   u.domainCreatedAt    AS createdAt,
+                   u.teamId             AS teamId,
+                   u.profilePicturePath AS profilePicturePath
             FROM UserJpaEntity u JOIN u.roles r
             WHERE u.teamId IN :teamIds
               AND r = :role

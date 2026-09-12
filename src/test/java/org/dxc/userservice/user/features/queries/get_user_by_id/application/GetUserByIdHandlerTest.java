@@ -39,7 +39,8 @@ class GetUserByIdHandlerTest {
             UserStatus.ACTIVE,
             Set.of(),
             Instant.EPOCH,
-            null
+            null,
+            "https://storage.example/fatima.png"
     );
 
     @BeforeEach

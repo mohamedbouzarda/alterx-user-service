@@ -3,6 +3,7 @@ package org.dxc.userservice.user.features.queries.get_current_user.adapter.out;
 import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.UserJpaEntity;
 import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.user.features.queries.get_current_user.application.port.out.IGetCurrentUserReadModel;
+import org.dxc.userservice.user.features.queries.shared.ProfilePictureUrlResolver;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,9 +18,12 @@ import java.util.Optional;
 public class GetCurrentUserJpaAdapter implements IGetCurrentUserReadModel {
 
     private final IUserJpaRepository jpaRepository;
+    private final ProfilePictureUrlResolver profilePictureUrlResolver;
 
-    public GetCurrentUserJpaAdapter(IUserJpaRepository jpaRepository) {
+    public GetCurrentUserJpaAdapter(IUserJpaRepository jpaRepository,
+                                    ProfilePictureUrlResolver profilePictureUrlResolver) {
         this.jpaRepository = jpaRepository;
+        this.profilePictureUrlResolver = profilePictureUrlResolver;
     }
 
     @Override
@@ -36,7 +40,8 @@ public class GetCurrentUserJpaAdapter implements IGetCurrentUserReadModel {
                 user.getPhone(),
                 user.getStatus(),
                 user.getDomainCreatedAt(),
-                user.getTeamId()
+                user.getTeamId(),
+                profilePictureUrlResolver.toUrl(user.getProfilePicturePath())
         );
     }
 }

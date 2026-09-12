@@ -1,5 +1,6 @@
 package org.dxc.userservice.user.features.queries.shared.mappers;
 
+import org.dxc.userservice.user.features.queries.shared.ProfilePictureUrlResolver;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.springframework.stereotype.Component;
@@ -13,6 +14,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class UserDomainToDto {
 
+    private final ProfilePictureUrlResolver profilePictureUrlResolver;
+
+    public UserDomainToDto(ProfilePictureUrlResolver profilePictureUrlResolver) {
+        this.profilePictureUrlResolver = profilePictureUrlResolver;
+    }
+
     public UserSummaryResponse toSummaryResponse(IUserSummaryProjection projection) {
         return new UserSummaryResponse(
                 projection.getId(),
@@ -22,7 +29,8 @@ public class UserDomainToDto {
                 projection.getPhone(),
                 projection.getStatus(),
                 projection.getCreatedAt(),
-                projection.getTeamId()
+                projection.getTeamId(),
+                profilePictureUrlResolver.toUrl(projection.getProfilePicturePath())
         );
     }
 }

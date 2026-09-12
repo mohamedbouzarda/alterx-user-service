@@ -27,5 +27,6 @@ public record UserDetailResponse(
         UserStatus    status,
         Set<UserRole> roles,
         Instant       createdAt,
-        UUID          teamId
+        UUID          teamId,
+        String        imageUrl
 ) {}

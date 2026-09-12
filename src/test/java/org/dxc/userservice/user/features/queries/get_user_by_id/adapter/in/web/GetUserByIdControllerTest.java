@@ -59,7 +59,8 @@ class GetUserByIdControllerTest extends AbstractControllerTest {
                 UserStatus.ACTIVE,
                 Set.of(UserRole.ADMIN),
                 Instant.parse("2024-01-10T09:00:00Z"),
-                null
+                null,
+                "https://storage.example/alice.png"
         );
     }
 

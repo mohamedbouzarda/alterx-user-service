@@ -36,4 +36,7 @@ public interface IUserSummaryProjection {
     Instant getCreatedAt();
 
     UUID getTeamId();
+
+    /** Object-storage key of the profile picture, or {@code null} if none is set. */
+    String getProfilePicturePath();
 }

@@ -39,7 +39,8 @@ class GetCurrentUserHandlerTest {
     void given_matching_subject_when_handled_then_returns_profile_and_token_roles() {
         UserSummaryResponse profile = new UserSummaryResponse(
                 UUID.randomUUID(), "Alice", "Durand", "alice@example.com",
-                "+33612345678", UserStatus.ACTIVE, Instant.EPOCH, UUID.randomUUID());
+                "+33612345678", UserStatus.ACTIVE, Instant.EPOCH, UUID.randomUUID(),
+                "https://storage.example/alice.png");
         when(readModel.findByExternalAuthId(EXTERNAL_AUTH_ID)).thenReturn(Optional.of(profile));
 
         CurrentUserResponse actual = sut.handle(new GetCurrentUserQuery(
@@ -49,6 +50,7 @@ class GetCurrentUserHandlerTest {
 
         assertThat(actual.id()).isEqualTo(profile.id());
         assertThat(actual.email()).isEqualTo(profile.email());
+        assertThat(actual.imageUrl()).isEqualTo(profile.imageUrl());
         assertThat(actual.roles()).containsExactly(UserRole.CHANGE_LEAD, UserRole.CHANGE_MANAGER);
     }
 

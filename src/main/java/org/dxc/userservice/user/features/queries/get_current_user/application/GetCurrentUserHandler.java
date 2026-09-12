@@ -33,7 +33,8 @@ public class GetCurrentUserHandler implements IGetCurrentUserHandler {
                 profile.status(),
                 profile.createdAt(),
                 profile.teamId(),
-                query.roles().stream().sorted(Comparator.comparing(Enum::name)).toList()
+                query.roles().stream().sorted(Comparator.comparing(Enum::name)).toList(),
+                profile.imageUrl()
         );
     }
 }

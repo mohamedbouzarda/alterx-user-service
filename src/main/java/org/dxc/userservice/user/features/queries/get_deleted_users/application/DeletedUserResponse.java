@@ -14,5 +14,6 @@ public record DeletedUserResponse(
         UserStatus status,
         Instant createdAt,
         UUID teamId,
-        Instant deletedAt
+        Instant deletedAt,
+        String imageUrl
 ) {}

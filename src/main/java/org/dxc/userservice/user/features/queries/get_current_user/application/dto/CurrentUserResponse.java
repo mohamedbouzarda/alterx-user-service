@@ -23,6 +23,7 @@ import java.util.UUID;
  * @param createdAt domain creation timestamp
  * @param teamId current team identifier, when assigned
  * @param roles AlterX roles carried by the validated access token
+ * @param imageUrl short-lived presigned URL of the profile picture, or null if none
  */
 public record CurrentUserResponse(
         UUID id,
@@ -33,7 +34,8 @@ public record CurrentUserResponse(
         UserStatus status,
         Instant createdAt,
         UUID teamId,
-        List<UserRole> roles
+        List<UserRole> roles,
+        String imageUrl
 ) {
     public CurrentUserResponse {
         roles = List.copyOf(roles);
