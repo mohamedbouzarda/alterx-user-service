@@ -4,7 +4,7 @@ package org.dxc.userservice.shared.application.ports.in;
  * Input port for queries (read-only operations).
  *
  * <p>Implemented by all query handlers — e.g. GetUserById, FilterUsers,
- * GetUsersByRole. Queries never modify state and are NOT wrapped in a
+ * GetUserHierarchy. Queries never modify state and are NOT wrapped in a
  * write transaction by {@code TransactionalDecoratorProcessor}.
  *
  * <p>Read adapters (JPA projections) may open their own read-only

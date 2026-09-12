@@ -2,7 +2,6 @@ package org.dxc.userservice.user.adapter.out.persistance.jpa.repositories;
 
 import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.UserJpaEntity;
 import org.dxc.userservice.user.domain.enums.UserRole;
-import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,41 +28,6 @@ public interface IUserJpaRepository
     Optional<UserJpaEntity> findByExternalAuthId(String externalAuthId);
 
     boolean existsByEmail(String email);
-
-    // ── Read-side — role queries with projections ─────────────────────────────
-
-    @Query("""
-            SELECT u.id              AS id,
-                   u.firstName       AS firstName,
-                   u.lastName        AS lastName,
-                   u.email           AS email,
-                   u.phone           AS phone,
-                   u.status          AS status,
-                   u.domainCreatedAt AS createdAt,
-                   u.teamId          AS teamId
-            FROM UserJpaEntity u JOIN u.roles r
-            WHERE r = :role
-            """)
-    Page<IUserSummaryProjection> findSummariesByRole(
-            @Param("role") UserRole role,
-            Pageable pageable);
-
-    @Query("""
-            SELECT u.id              AS id,
-                   u.firstName       AS firstName,
-                   u.lastName        AS lastName,
-                   u.email           AS email,
-                   u.phone           AS phone,
-                   u.status          AS status,
-                   u.domainCreatedAt AS createdAt,
-                   u.teamId          AS teamId
-            FROM UserJpaEntity u JOIN u.roles r
-            WHERE r = :role AND u.status = :status
-            """)
-    Page<IUserSummaryProjection> findSummariesByRoleAndStatus(
-            @Param("role")   UserRole role,
-            @Param("status") UserStatus status,
-            Pageable pageable);
 
     // ── Read-side — filter query with projections (used by FilterUsers) ───────
 

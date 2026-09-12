@@ -7,8 +7,8 @@ import java.util.UUID;
 
 /**
  * Lean user response DTO. Returned by paginated list endpoints:
- *   GET /api/v1/users (FilterUsers)
- *   GET /api/v1/users/by-role/{role} (GetUsersByRole)
+ *   GET /api/v1/users (FilterUsers, supports ?role=... filtering)
+ *   GET /api/v1/users/by-team-ids (GetUsersByTeamIds)
  *
  * No roles collection — avoids loading the full object graph on lists.
  * Role information is available via GET /api/v1/users/{id} when needed.

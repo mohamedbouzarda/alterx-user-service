@@ -9,7 +9,7 @@ import java.util.UUID;
  * Spring Data JPA interface projection for paginated user lists.
  *
  * <p>Used by {@code IUserJpaRepository} queries that return lists of users
- * (FilterUsers, GetUsersByRole). Avoids loading the full {@code UserJpaEntity}
+ * (FilterUsers, GetUsersByTeamIds). Avoids loading the full {@code UserJpaEntity}
  * with its EAGER {@code roles} collection — only the columns the UI needs
  * are fetched from the DB.
  *
