@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <conversionRule conversionWord="clr"
+                    class="org.springframework.boot.logging.logback.ColorConverter"/>
+
+    <springProperty scope="context" name="applicationName" source="spring.application.name" defaultValue="user-service"/>
+    <springProperty scope="context" name="activeProfiles" source="spring.profiles.active" defaultValue="default"/>
+
+    <springProfile name="!local">
+        <!-- Production: structured JSON logging for log aggregators (ELK, Loki, etc.) -->
+        <appender name="JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+                <includeMdcKeyName>correlationId</includeMdcKeyName>
+                <includeMdcKeyName>traceId</includeMdcKeyName>
+                <includeMdcKeyName>spanId</includeMdcKeyName>
+                <customFields>{"service":"${applicationName}","profiles":"${activeProfiles}"}</customFields>
+                <fieldNames>
+                    <timestamp>timestamp</timestamp>
+                    <message>message</message>
+                    <logger>logger</logger>
+                    <level>level</level>
+                    <thread>thread</thread>
+                </fieldNames>
+            </encoder>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="JSON_CONSOLE"/>
+        </root>
+
+        <logger name="org.apache.kafka" level="WARN"/>
+        <logger name="org.springframework.kafka" level="WARN"/>
+        <logger name="org.apache.zookeeper" level="WARN"/>
+        <logger name="kafka" level="WARN"/>
+        <logger name="state.change.logger" level="WARN"/>
+        <logger name="org.hibernate.SQL" level="WARN"/>
+        <logger name="org.hibernate.orm.jdbc.bind" level="WARN"/>
+        <logger name="net.javacrumbs.shedlock" level="WARN"/>
+    </springProfile>
+
+    <springProfile name="local">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%clr(%d{HH:mm:ss.SSS}){faint} %clr([%thread]){magenta} %clr([%X{correlationId}]){cyan} %clr([%X{traceId:-}]){yellow} %clr([%X{spanId:-}]){yellow} %clr(%-5level) %clr(%logger{36}){cyan} - %msg%n</pattern>
+            </encoder>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+
+        <logger name="org.dxc.userservice" level="DEBUG"/>
+
+        <logger name="org.hibernate.SQL" level="WARN"/>
+        <logger name="org.hibernate.orm.jdbc.bind" level="WARN"/>
+        <logger name="org.apache.kafka" level="WARN"/>
+        <logger name="org.springframework.kafka" level="WARN"/>
+        <logger name="org.apache.zookeeper" level="WARN"/>
+        <logger name="kafka" level="WARN"/>
+        <logger name="state.change.logger" level="WARN"/>
+        <logger name="net.javacrumbs.shedlock" level="WARN"/>
+    </springProfile>
+
+    <springProfile name="test">
+        <logger name="org.apache.kafka" level="ERROR"/>
+        <logger name="org.springframework.kafka" level="ERROR"/>
+        <logger name="org.apache.zookeeper" level="ERROR"/>
+        <logger name="kafka" level="ERROR"/>
+        <logger name="state.change.logger" level="ERROR"/>
+    </springProfile>
+
+</configuration>

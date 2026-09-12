@@ -1,10 +1,15 @@
 package org.dxc.userservice.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.dxc.userservice.shared.adapter.in.web.advisor.GlobalExceptionHandler;
+import org.dxc.userservice.shared.adapter.in.web.filters.MdcCorrelationIdFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -24,6 +29,7 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthen
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -103,7 +109,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session ->
@@ -113,23 +119,39 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
-                        .authenticationEntryPoint(authenticationEntryPoint()))
+                        .authenticationEntryPoint(authenticationEntryPoint(objectMapper)))
                 .build();
     }
 
     /**
-     * Wraps Spring's default {@link BearerTokenAuthenticationEntryPoint} to log
-     * every rejected/missing-token request (401) before delegating to the
-     * unchanged default response — no client-visible behavior change, just
-     * visibility into authentication failures for monitoring/detection.
+     * Returns a uniform JSON {@link GlobalExceptionHandler.ErrorResponse} body on
+     * 401 — same shape as every other error response in this service.
+     *
+     * <p>This runs at the Spring Security filter-chain level, before the
+     * request ever reaches a controller or {@code @RestControllerAdvice} — so
+     * {@link GlobalExceptionHandler} never sees a missing/invalid bearer
+     * token. Without this override, Spring's default
+     * {@link BearerTokenAuthenticationEntryPoint} would leave the response
+     * body empty (only a {@code WWW-Authenticate} header), inconsistent with
+     * every other error case.
      */
     @Bean
-    public AuthenticationEntryPoint authenticationEntryPoint() {
-        AuthenticationEntryPoint delegate = new BearerTokenAuthenticationEntryPoint();
+    public AuthenticationEntryPoint authenticationEntryPoint(ObjectMapper objectMapper) {
         return (request, response, authException) -> {
             log.warn("Authentication failed (401): {} {} — {}",
                     request.getMethod(), request.getRequestURI(), authException.getMessage());
-            delegate.commence(request, response, authException);
+
+            response.setStatus(401);
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+
+            GlobalExceptionHandler.ErrorResponse body = new GlobalExceptionHandler.ErrorResponse(
+                    401,
+                    "Full authentication is required to access this resource.",
+                    null,
+                    Instant.now(),
+                    MDC.get(MdcCorrelationIdFilter.CORRELATION_ID_MDC_KEY)
+            );
+            objectMapper.writeValue(response.getWriter(), body);
         };
     }
 

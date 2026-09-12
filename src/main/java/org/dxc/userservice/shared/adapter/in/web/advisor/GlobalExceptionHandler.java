@@ -2,10 +2,12 @@ package org.dxc.userservice.shared.adapter.in.web.advisor;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import org.dxc.userservice.shared.adapter.in.web.filters.MdcCorrelationIdFilter;
 import org.dxc.userservice.shared.application.exceptions.AbstractApplicationException;
 import org.dxc.userservice.shared.domain.exceptions.AbstractDomainException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -167,23 +169,30 @@ public class GlobalExceptionHandler {
      * <p>The {@code errors} field is included only when there are field-level
      * validation failures; it is omitted (null) for single-message errors.
      *
-     * @param status    HTTP status code
-     * @param message   human-readable summary of the error
-     * @param errors    optional list of field-level validation errors
-     * @param timestamp UTC instant when the error occurred
+     * @param status        HTTP status code
+     * @param message       human-readable summary of the error
+     * @param errors        optional list of field-level validation errors
+     * @param timestamp     UTC instant when the error occurred
+     * @param correlationId request correlation identifier, when available
+     *                      (see {@link MdcCorrelationIdFilter})
      */
     public record ErrorResponse(
             int status,
             String message,
             List<String> errors,
-            Instant timestamp
+            Instant timestamp,
+            String correlationId
     ) {
         static ErrorResponse of(int status, String message) {
-            return new ErrorResponse(status, message, null, Instant.now());
+            return new ErrorResponse(status, message, null, Instant.now(), currentCorrelationId());
         }
 
         static ErrorResponse of(int status, String message, List<String> errors) {
-            return new ErrorResponse(status, message, errors, Instant.now());
+            return new ErrorResponse(status, message, errors, Instant.now(), currentCorrelationId());
+        }
+
+        private static String currentCorrelationId() {
+            return MDC.get(MdcCorrelationIdFilter.CORRELATION_ID_MDC_KEY);
         }
     }
 }
