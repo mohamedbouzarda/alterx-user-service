@@ -115,18 +115,6 @@ resilience4j:
         wait-duration-in-open-state: 10s
         permitted-number-of-calls-in-half-open-state: 3
         automatic-transition-from-open-to-half-open-enabled: true
-      org-service_findTeamById:
-        sliding-window-size: 10
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 15s
-        permitted-number-of-calls-in-half-open-state: 3
-        automatic-transition-from-open-to-half-open-enabled: true
-      org-service_findTeamsByIds:
-        sliding-window-size: 10
-        failure-rate-threshold: 50
-        wait-duration-in-open-state: 15s
-        permitted-number-of-calls-in-half-open-state: 3
-        automatic-transition-from-open-to-half-open-enabled: true
       org-service_getTeamHierarchy:
         sliding-window-size: 10
         failure-rate-threshold: 50
@@ -138,12 +126,6 @@ resilience4j:
       org-service:
         max-attempts: 3
         wait-duration: 500ms
-      org-service_findTeamById:
-        max-attempts: 2
-        wait-duration: 500ms
-      org-service_findTeamsByIds:
-        max-attempts: 2
-        wait-duration: 500ms
       org-service_getTeamHierarchy:
         max-attempts: 2
         wait-duration: 500ms
@@ -153,14 +135,6 @@ resilience4j:
         limit-for-period: 100
         limit-refresh-period: 1s
         timeout-duration: 0
-      org-service_findTeamById:
-        limit-for-period: 50
-        limit-refresh-period: 1s
-        timeout-duration: 500ms
-      org-service_findTeamsByIds:
-        limit-for-period: 20
-        limit-refresh-period: 1s
-        timeout-duration: 500ms
       org-service_getTeamHierarchy:
         limit-for-period: 50
         limit-refresh-period: 1s

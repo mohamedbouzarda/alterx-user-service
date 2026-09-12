@@ -1,9 +1,7 @@
 package org.dxc.userservice.shared.application.ports.out;
 
 import org.dxc.userservice.shared.query.dtos.TeamHierarchyResponse;
-import org.dxc.userservice.shared.query.dtos.TeamResponse;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -15,7 +13,5 @@ import java.util.Optional;
  * handle the absent case gracefully (null-safe, non-crashing).
  */
 public interface ITeamService {
-    Optional<TeamResponse> findTeamById(String teamId);
-    List<TeamResponse> findTeamsByIds(List<String> ids);
     Optional<TeamHierarchyResponse> getTeamHierarchy(String teamId);
 }
