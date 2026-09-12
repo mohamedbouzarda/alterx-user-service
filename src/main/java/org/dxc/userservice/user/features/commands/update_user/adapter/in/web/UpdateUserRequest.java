@@ -12,7 +12,7 @@ import java.util.UUID;
  *
  * <p>All fields are optional — null means "no change".
  * At least one field should be non-null (validated at controller level).
- * Email is intentionally excluded — immutable in v1.
+ * Changing {@code email} triggers identity-provider re-verification.
  */
 public record UpdateUserRequest(
 
@@ -25,6 +25,12 @@ public record UpdateUserRequest(
                 message = "Last name must not exceed "
                         + DomainConstraints.LAST_NAME_MAX_LENGTH + " characters.")
         String lastName,
+
+        @jakarta.validation.constraints.Email(message = "Email must be a valid address.")
+        @Size(max = DomainConstraints.EMAIL_MAX_LENGTH,
+                message = "Email must not exceed "
+                        + DomainConstraints.EMAIL_MAX_LENGTH + " characters.")
+        String email,
 
         @Size(max = DomainConstraints.PHONE_MAX_LENGTH,
                 message = "Phone number must not exceed "

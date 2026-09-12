@@ -34,6 +34,13 @@ public interface IIdentityProviderPort {
      */
     void sendAccountSetupEmail(ExternalAuthId externalAuthId);
 
+    /**
+     * Sends a {@code VERIFY_EMAIL}-only "execute actions" email — used after an
+     * admin changes a user's email address. The user keeps their existing
+     * password; only the new address needs confirming.
+     */
+    void sendEmailVerification(ExternalAuthId externalAuthId);
+
     void enableUser(ExternalAuthId externalAuthId);
 
     void disableUser(ExternalAuthId externalAuthId);
@@ -42,7 +49,13 @@ public interface IIdentityProviderPort {
 
     void revokeRole(ExternalAuthId externalAuthId, UserRole role);
 
-    void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName);
+    /**
+     * Synchronizes mutable profile fields to the identity provider.
+     * Only non-null arguments are applied. When {@code email} is non-null the
+     * IdP account is also marked email-unverified — callers changing the email
+     * should follow with {@link #sendEmailVerification}.
+     */
+    void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName, Email email);
 
     void setCampusAttribute(ExternalAuthId externalAuthId, UUID campusId);
 

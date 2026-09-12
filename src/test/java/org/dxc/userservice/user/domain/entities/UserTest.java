@@ -226,7 +226,7 @@ class UserTest {
             FirstName newFirstName = FirstName.of("Nadia");
             PhoneNumber newPhone = PhoneNumber.of("+212700000001");
 
-            sut.updateProfile(newFirstName, null, newPhone, null, null);
+            sut.updateProfile(newFirstName, null, null, newPhone, null, null);
 
             assertThat(sut.getFirstName()).isEqualTo(newFirstName);
             assertThat(sut.getLastName()).isEqualTo(LAST_NAME);   // unchanged
@@ -248,7 +248,7 @@ class UserTest {
         void should_leave_all_fields_unchanged_and_raise_no_event_when_all_args_are_null() {
             User sut = reconstituteActiveUser();
 
-            sut.updateProfile(null, null, null, null, null);
+            sut.updateProfile(null, null, null, null, null, null);
 
             assertThat(sut.getFirstName()).isEqualTo(FIRST_NAME);
             assertThat(sut.getLastName()).isEqualTo(LAST_NAME);
@@ -266,7 +266,7 @@ class UserTest {
             PhoneNumber newPhone = PhoneNumber.of("+33612345678");
             Birthday newBirthday = Birthday.of(LocalDate.of(1998, 7, 20));
 
-            sut.updateProfile(newFirst, newLast, newPhone, newBirthday, null);
+            sut.updateProfile(newFirst, newLast, null, newPhone, newBirthday, null);
 
             assertThat(sut.getFirstName()).isEqualTo(newFirst);
             assertThat(sut.getLastName()).isEqualTo(newLast);
@@ -443,7 +443,7 @@ class UserTest {
             User sut = reconstituteInactiveUser();
             sut.activate();
             sut.assignRole(UserRole.ADMIN);
-            sut.updateProfile(FirstName.of("Houda"), null, null, null, null);
+            sut.updateProfile(FirstName.of("Houda"), null, null, null, null, null);
 
             List<IDomainEvent> events = sut.pullDomainEvents();
 

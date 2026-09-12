@@ -75,6 +75,13 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
     }
 
     @Override
+    public void sendEmailVerification(ExternalAuthId externalAuthId) {
+        realm().users().get(externalAuthId.value())
+                .executeActionsEmail(List.of("VERIFY_EMAIL"));
+        log.info("Email verification sent to user [{}]", externalAuthId.value());
+    }
+
+    @Override
     public void enableUser(ExternalAuthId externalAuthId) {
         updateEnabled(externalAuthId, true);
         log.info("User [{}] enabled in identity provider", externalAuthId.value());
@@ -99,12 +106,18 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
     }
 
     @Override
-    public void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName) {
+    public void updateProfile(ExternalAuthId externalAuthId, FirstName firstName, LastName lastName, Email email) {
         UserRepresentation user = new UserRepresentation();
-        user.setFirstName(firstName.value());
-        user.setLastName(lastName.value());
+        if (firstName != null) user.setFirstName(firstName.value());
+        if (lastName != null) user.setLastName(lastName.value());
+        if (email != null) {
+            user.setEmail(email.value());
+            user.setUsername(email.value());
+            user.setEmailVerified(false);
+        }
         realm().users().get(externalAuthId.value()).update(user);
-        log.info("Profile updated for user [{}]", externalAuthId.value());
+        log.info("Profile updated for user [{}]{}", externalAuthId.value(),
+                email != null ? " (email changed, marked unverified)" : "");
     }
 
     @Override

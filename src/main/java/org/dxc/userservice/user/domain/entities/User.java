@@ -15,8 +15,9 @@ import java.util.*;
  *
  * <p>Invariants enforced here:
  * <ul>
- *   <li>Email is immutable once set — changing it requires a dedicated admin operation
- *       that is out of scope for v1.</li>
+ *   <li>Email can be changed only through {@link #updateProfile}, and only by an
+ *       admin operation — cross-aggregate uniqueness and identity-provider
+ *       synchronization are enforced by the application handler.</li>
  *   <li>Status transitions follow a strict FSM enforced by {@code requireStatus}.</li>
  *   <li>A role cannot be assigned twice — the domain rejects duplicate assignments.</li>
  *   <li>A role cannot be revoked if the user does not hold it.</li>
@@ -40,14 +41,14 @@ import java.util.*;
  */
 public final class User extends AggregateRoot<UUID> {
 
-    // ── Identity — immutable ──────────────────────────────────────────────────
-    private final Email email;
+    // ── Identity ──────────────────────────────────────────────────────────────
     private final Instant createdAt;
 
     // ── Keycloak link — set once after Keycloak registration ─────────────────
     private ExternalAuthId externalAuthId;
 
     // ── Mutable state — domain-method access only, no public setters ──────────
+    private Email email;
     private FirstName firstName;
     private LastName lastName;
     private Birthday birthday;
@@ -256,35 +257,52 @@ public final class User extends AggregateRoot<UUID> {
 
     /**
      * Updates the user's mutable profile fields.
-     * Email is intentionally excluded — it is immutable in v1.
      * Only non-null arguments are applied — null means "no change".
+     *
+     * <p>Email uniqueness across users and identity-provider synchronization
+     * (including re-verification) are the responsibility of the application
+     * handler — the aggregate only records the new value.
      *
      * @param newFirstName updated first name, or null to keep current
      * @param newLastName  updated last name, or null to keep current
+     * @param newEmail     updated email, or null to keep current
      * @param newPhone     updated phone number, or null to keep current
      * @param newBirthday  updated birthday, or null to keep current
+     * @param newTeamId    updated team assignment, or null to keep current
+     * @return {@code true} if the email changed (the handler must then sync the
+     *         identity provider and trigger re-verification), {@code false} otherwise
      */
-    public void updateProfile(FirstName newFirstName,
-                              LastName newLastName,
-                              PhoneNumber newPhone,
-                              Birthday newBirthday,
-                              TeamId newTeamId) {
+    public boolean updateProfile(FirstName newFirstName,
+                                 LastName newLastName,
+                                 Email newEmail,
+                                 PhoneNumber newPhone,
+                                 Birthday newBirthday,
+                                 TeamId newTeamId) {
         requireStatusNot("updateProfile", UserStatus.DELETED);
         boolean changed = false;
+        boolean emailChanged = false;
         if (newFirstName != null) { this.firstName = newFirstName; changed = true; }
         if (newLastName  != null) { this.lastName  = newLastName;  changed = true; }
+        if (newEmail != null && !newEmail.equals(this.email)) {
+            this.email = newEmail;
+            changed = true;
+            emailChanged = true;
+        }
         if (newPhone     != null) { this.phone     = newPhone;     changed = true; }
         if (newBirthday  != null) { this.birthday  = newBirthday;  changed = true; }
         if (newTeamId    != null) { this.teamId    = newTeamId;    changed = true; }
-        if (!changed) return;
+        if (!changed) return false;
 
         raiseDomainEvents(new UserUpdatedEvent(
                 this.id,
                 this.firstName.value(),
                 this.lastName.value(),
+                this.email.value(),
                 this.phone.value(),
                 this.birthday.value(),
                 Instant.now()));
+
+        return emailChanged;
     }
 
     // =========================================================================

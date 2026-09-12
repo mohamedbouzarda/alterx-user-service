@@ -91,6 +91,49 @@ class UpdateUserControllerTest extends AbstractControllerTest {
                             .content(body))
                     .andExpect(status().isNoContent());
         }
+
+        @Test
+        @DisplayName("email update → 204")
+        void should_return_204_on_email_update() throws Exception {
+            doNothing().when(handler).handle(any());
+
+            mockMvc.perform(put("/api/v1/users/{id}", USER_ID)
+                            .with(adminJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{ \"email\": \"new.address@dxc.com\" }"))
+                    .andExpect(status().isNoContent());
+        }
+    }
+
+    @Nested
+    @DisplayName("Email conflicts and validation")
+    class Email {
+
+        @Test
+        @DisplayName("malformed email → 400")
+        void malformed_email_400() throws Exception {
+            mockMvc.perform(put("/api/v1/users/{id}", USER_ID)
+                            .with(adminJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{ \"email\": \"not-an-email\" }"))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(handler);
+        }
+
+        @Test
+        @DisplayName("handler throws DuplicateResourceException → 409")
+        void email_taken_409() throws Exception {
+            doThrow(new org.dxc.userservice.shared.application.exceptions.DuplicateResourceException(
+                    "User", "taken@dxc.com"))
+                    .when(handler).handle(any());
+
+            mockMvc.perform(put("/api/v1/users/{id}", USER_ID)
+                            .with(adminJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{ \"email\": \"taken@dxc.com\" }"))
+                    .andExpect(status().isConflict());
+        }
     }
 
     // =========================================================================

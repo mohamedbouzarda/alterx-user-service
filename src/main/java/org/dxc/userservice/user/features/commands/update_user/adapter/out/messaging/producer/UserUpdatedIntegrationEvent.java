@@ -19,6 +19,7 @@ public record UserUpdatedIntegrationEvent(
         UUID userId,
         String    firstName,
         String    lastName,
+        String    email,
         String    phone,
         LocalDate birthday,
         Instant   occurredOn

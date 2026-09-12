@@ -13,6 +13,6 @@ public class UserUpdatedIntegrationEventMapper
     public UserUpdatedIntegrationEvent map(UserUpdatedEvent event) {
         return new UserUpdatedIntegrationEvent(
                 event.getAggregateRootId(), event.getFirstName(), event.getLastName(),
-                event.getPhone(), event.getBirthday(), event.getOccurredOn());
+                event.getEmail(), event.getPhone(), event.getBirthday(), event.getOccurredOn());
     }
 }

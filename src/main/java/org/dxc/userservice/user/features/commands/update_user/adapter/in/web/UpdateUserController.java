@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
 import org.dxc.userservice.user.domain.valueobjects.Birthday;
+import org.dxc.userservice.user.domain.valueobjects.Email;
 import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
@@ -38,11 +39,13 @@ public class UpdateUserController {
 
     @Operation(summary = "Update a user's profile",
             description = "Updates mutable profile fields. All fields are optional — " +
-                    "only provided fields are updated. Email is immutable.")
+                    "only provided fields are updated. Changing the email triggers a " +
+                    "re-verification email and marks the identity-provider account unverified.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "User updated successfully"),
             @ApiResponse(responseCode = "400", description = "Validation failed"),
             @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "409", description = "Another user already uses the requested email"),
             @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
     })
     @PutMapping("/{id}")
@@ -55,6 +58,7 @@ public class UpdateUserController {
                 id,
                 request.firstName() != null ? FirstName.of(request.firstName()) : null,
                 request.lastName() != null ? LastName.of(request.lastName()) : null,
+                request.email() != null ? Email.of(request.email()) : null,
                 request.phone() != null ? PhoneNumber.of(request.phone()) : null,
                 request.birthday() != null ? Birthday.of(request.birthday()) : null,
                 request.teamId() != null ? TeamId.of(request.teamId()) : null

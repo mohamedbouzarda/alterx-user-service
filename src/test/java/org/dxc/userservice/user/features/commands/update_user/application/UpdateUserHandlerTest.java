@@ -1,5 +1,6 @@
 package org.dxc.userservice.user.features.commands.update_user.application;
 
+import org.dxc.userservice.shared.application.exceptions.DuplicateResourceException;
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.shared.application.ports.out.ITeamService;
@@ -84,7 +85,7 @@ class UpdateUserHandlerTest {
                 UserStatus.ACTIVE,
                 Set.of(),
                 Instant.now(),
-                null, null
+                null, null, null
         );
     }
 
@@ -109,7 +110,7 @@ class UpdateUserHandlerTest {
 
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
-                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY, null
+                NEW_FIRST_NAME, NEW_LAST_NAME, null, NEW_PHONE, NEW_BIRTHDAY, null
         );
 
         @BeforeEach
@@ -131,7 +132,7 @@ class UpdateUserHandlerTest {
         void should_sync_name_to_identity_provider_when_name_fields_are_provided() {
             sut.handle(command);
 
-            verify(identityProviderPort).updateProfile(any(), any(), any());
+            verify(identityProviderPort).updateProfile(any(), any(), any(), any());
         }
 
         @Test
@@ -139,7 +140,7 @@ class UpdateUserHandlerTest {
         void should_call_update_profile_with_correct_arguments_when_all_fields_are_provided() {
             sut.handle(command);
 
-            verify(identityProviderPort).updateProfile(EXTERNAL_AUTH_ID, NEW_FIRST_NAME, NEW_LAST_NAME);
+            verify(identityProviderPort).updateProfile(EXTERNAL_AUTH_ID, NEW_FIRST_NAME, NEW_LAST_NAME, null);
         }
 
         @Test
@@ -161,7 +162,7 @@ class UpdateUserHandlerTest {
 
             InOrder order = inOrder(userRepository, identityProviderPort);
             order.verify(userRepository).save(any(User.class));
-            order.verify(identityProviderPort).updateProfile(any(), any(), any());
+            order.verify(identityProviderPort).updateProfile(any(), any(), any(), any());
         }
 
         @Test
@@ -183,7 +184,7 @@ class UpdateUserHandlerTest {
 
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
-                null, null, NEW_PHONE, NEW_BIRTHDAY, null
+                null, null, null, NEW_PHONE, NEW_BIRTHDAY, null
         );
 
         @BeforeEach
@@ -205,7 +206,7 @@ class UpdateUserHandlerTest {
         void should_never_call_identity_provider_when_no_name_field_is_provided() {
             sut.handle(command);
 
-            verify(identityProviderPort, never()).updateProfile(any(), any(), any());
+            verify(identityProviderPort, never()).updateProfile(any(), any(), any(), any());
         }
 
         @Test
@@ -227,7 +228,7 @@ class UpdateUserHandlerTest {
 
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
-                NEW_FIRST_NAME, null, null, null, null
+                NEW_FIRST_NAME, null, null, null, null, null
         );
 
         @BeforeEach
@@ -241,7 +242,7 @@ class UpdateUserHandlerTest {
         void should_call_identity_provider_when_only_first_name_is_provided() {
             sut.handle(command);
 
-            verify(identityProviderPort).updateProfile(EXTERNAL_AUTH_ID, NEW_FIRST_NAME, LAST_NAME);
+            verify(identityProviderPort).updateProfile(EXTERNAL_AUTH_ID, NEW_FIRST_NAME, LAST_NAME, null);
         }
 
         @Test
@@ -269,7 +270,7 @@ class UpdateUserHandlerTest {
 
         private final UpdateUserCommand command = new UpdateUserCommand(
                 USER_ID,
-                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY, null
+                NEW_FIRST_NAME, NEW_LAST_NAME, null, NEW_PHONE, NEW_BIRTHDAY, null
         );
 
         @Test
@@ -292,7 +293,7 @@ class UpdateUserHandlerTest {
         void should_never_call_identity_provider_when_user_does_not_exist() {
             try { sut.handle(command); } catch (ResourceNotFoundException ignored) {}
 
-            verify(identityProviderPort, never()).updateProfile(any(), any(), any());
+            verify(identityProviderPort, never()).updateProfile(any(), any(), any(), any());
         }
 
         @Test
@@ -314,7 +315,7 @@ class UpdateUserHandlerTest {
 
         private final UpdateUserCommand commandWithTeam = new UpdateUserCommand(
                 USER_ID,
-                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY, TEAM_ID
+                NEW_FIRST_NAME, NEW_LAST_NAME, null, NEW_PHONE, NEW_BIRTHDAY, TEAM_ID
         );
 
         @BeforeEach
@@ -377,7 +378,7 @@ class UpdateUserHandlerTest {
 
         private final UpdateUserCommand commandNoTeam = new UpdateUserCommand(
                 USER_ID,
-                NEW_FIRST_NAME, NEW_LAST_NAME, NEW_PHONE, NEW_BIRTHDAY, null
+                NEW_FIRST_NAME, NEW_LAST_NAME, null, NEW_PHONE, NEW_BIRTHDAY, null
         );
 
         @BeforeEach
@@ -400,6 +401,65 @@ class UpdateUserHandlerTest {
             sut.handle(commandNoTeam);
 
             verify(identityProviderPort, never()).setCampusAttribute(any(), any());
+        }
+    }
+
+    // =========================================================================
+    // Email change
+    // =========================================================================
+
+    @Nested
+    @DisplayName("When the email is changed")
+    class WhenEmailChanges {
+
+        private static final Email NEW_EMAIL = Email.of("nadia.benali@dxc.com");
+
+        private final UpdateUserCommand command = new UpdateUserCommand(
+                USER_ID, null, null, NEW_EMAIL, null, null, null
+        );
+
+        @BeforeEach
+        void stubFindById() {
+            when(userRepository.findById(USER_ID))
+                    .thenReturn(Optional.of(reconstituteActiveUser()));
+        }
+
+        @Test
+        @DisplayName("should reject with DuplicateResourceException when the new email is already taken")
+        void should_reject_when_email_taken() {
+            when(userRepository.existsByEmail(NEW_EMAIL)).thenReturn(true);
+
+            assertThatThrownBy(() -> sut.handle(command))
+                    .isInstanceOf(DuplicateResourceException.class);
+
+            verify(userRepository, never()).save(any());
+            verify(identityProviderPort, never()).updateProfile(any(), any(), any(), any());
+            verify(identityProviderPort, never()).sendEmailVerification(any());
+        }
+
+        @Test
+        @DisplayName("should sync the new email to the identity provider and send a verification email")
+        void should_sync_email_and_send_verification() {
+            when(userRepository.existsByEmail(NEW_EMAIL)).thenReturn(false);
+
+            sut.handle(command);
+
+            verify(userRepository).save(any(User.class));
+            verify(identityProviderPort).updateProfile(EXTERNAL_AUTH_ID, null, null, NEW_EMAIL);
+            verify(identityProviderPort).sendEmailVerification(EXTERNAL_AUTH_ID);
+        }
+
+        @Test
+        @DisplayName("should be a no-op for the email when it equals the current one")
+        void should_ignore_unchanged_email() {
+            UpdateUserCommand sameEmail = new UpdateUserCommand(
+                    USER_ID, null, null, EMAIL, null, null, null
+            );
+
+            sut.handle(sameEmail);
+
+            verify(userRepository, never()).existsByEmail(any());
+            verify(identityProviderPort, never()).sendEmailVerification(any());
         }
     }
 }
