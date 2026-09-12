@@ -77,14 +77,24 @@ public interface IUserJpaRepository
            nativeQuery = true)
     long countActiveByTeamId(@Param("teamId") UUID teamId);
 
+    /**
+     * Candidates for the nightly hard-delete purge — id + external auth id only,
+     * so the scheduler can remove each Keycloak identity before purging the row.
+     */
     @Query(value = """
-            DELETE FROM users
+            SELECT id AS id,
+                   external_auth_id AS externalAuthId,
+                   profile_picture_path AS profilePicturePath
+            FROM users
             WHERE deleted_at IS NOT NULL
               AND deleted_at < NOW() - CAST(:days || ' days' AS INTERVAL)
             """, nativeQuery = true)
+    List<org.dxc.userservice.user.features.scheduled.IUserPurgeCandidateProjection> findPurgeCandidatesOlderThan(@Param("days") int days);
+
+    @Query(value = "DELETE FROM users WHERE id IN :ids", nativeQuery = true)
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.transaction.annotation.Transactional
-    void hardDeleteOlderThan(@Param("days") int days);
+    void deleteAllByIdIn(@Param("ids") List<UUID> ids);
 
     // ── Read-side — by team IDs (used by GetUsersByTeamIds) ──────────────────
 
