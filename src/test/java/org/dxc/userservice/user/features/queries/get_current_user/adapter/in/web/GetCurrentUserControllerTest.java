@@ -43,7 +43,7 @@ class GetCurrentUserControllerTest extends AbstractControllerTest {
         CurrentUserResponse response = new CurrentUserResponse(
                 UUID.randomUUID(), "Alice", "Durand", "alice@example.com",
                 "+33612345678", UserStatus.ACTIVE, Instant.EPOCH, UUID.randomUUID(),
-                List.of(UserRole.CHANGE_LEAD));
+                List.of(UserRole.CHANGE_LEAD), "https://storage.example/alice.png");
         when(handler.handle(new GetCurrentUserQuery(EXTERNAL_AUTH_ID, Set.of(UserRole.CHANGE_LEAD))))
                 .thenReturn(response);
 

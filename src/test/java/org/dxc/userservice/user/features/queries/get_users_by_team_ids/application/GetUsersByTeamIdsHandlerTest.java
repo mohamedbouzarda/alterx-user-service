@@ -6,6 +6,7 @@ import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.get_users_by_team_ids.application.port.out.IGetUsersByTeamIdsReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+import org.dxc.userservice.user.features.queries.shared.ProfilePictureUrlResolver;
 import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +40,7 @@ class GetUsersByTeamIdsHandlerTest {
     @BeforeEach
     void setUp() {
         readModel = mock(IGetUsersByTeamIdsReadModel.class);
-        sut = new GetUsersByTeamIdsHandler(readModel, new UserDomainToDto());
+        sut = new GetUsersByTeamIdsHandler(readModel, new UserDomainToDto(mock(ProfilePictureUrlResolver.class)));
     }
 
     private IUserSummaryProjection mockProjection(String firstName) {

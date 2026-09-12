@@ -53,7 +53,7 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
         return User.reconstitute(
                 UUID.randomUUID(), ExternalAuthId.of(UUID.randomUUID().toString()),
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null, null
         );
     }
 
@@ -109,7 +109,7 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
                 Email.of("roles@dxc.com"),
                 PHONE, BIRTHDAY,
                 UserStatus.ACTIVE, Set.of(UserRole.ADMIN, UserRole.CHANGE_LEAD),
-                Instant.now(), null, null
+                Instant.now(), null, null, null
         );
 
         sut.save(user);
@@ -129,7 +129,7 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
                 FIRST_NAME, LAST_NAME,
                 Email.of("extauth@dxc.com"),
                 PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null, null
         );
 
         sut.save(user);
@@ -137,6 +137,27 @@ class UserWriteJpaRepositoryAdapterTest extends AbstractJpaIntegrationTest {
 
         assertThat(found).isPresent();
         assertThat(found.get().getExternalAuthId().value()).isEqualTo(externalAuthId.value());
+    }
+
+    @Test
+    @DisplayName("should resolve a user by ExternalAuthId")
+    void should_find_by_external_auth_id() {
+        ExternalAuthId externalAuthId = ExternalAuthId.of(UUID.randomUUID().toString());
+        User user = User.reconstitute(
+                UUID.randomUUID(), externalAuthId,
+                FIRST_NAME, LAST_NAME,
+                Email.of("bysubject@dxc.com"),
+                PHONE, BIRTHDAY,
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null, null
+        );
+        sut.save(user);
+
+        Optional<User> found = sut.findByExternalAuthId(externalAuthId.value());
+
+        assertThat(found).isPresent();
+        assertThat(found.get().getId()).isEqualTo(user.getId());
+
+        assertThat(sut.findByExternalAuthId(UUID.randomUUID().toString())).isEmpty();
     }
 
     // =========================================================================

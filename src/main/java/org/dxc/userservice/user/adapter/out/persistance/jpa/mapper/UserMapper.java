@@ -38,6 +38,7 @@ public interface UserMapper {
     @Mapping(target = "domainCreatedAt", source = "createdAt")
     @Mapping(target = "teamId", source = "teamId", qualifiedByName = "teamIdToUuid")
     @Mapping(target = "deletedAt", source = "deletedAt")
+    @Mapping(target = "profilePicturePath", source = "profilePicturePath")
     UserJpaEntity toJpaEntity(User user);
 
     // =========================================================================
@@ -63,7 +64,8 @@ public interface UserMapper {
                 entity.getRoles(),
                 entity.getDomainCreatedAt(),
                 entity.getTeamId() != null ? TeamId.of(entity.getTeamId()) : null,
-                entity.getDeletedAt()
+                entity.getDeletedAt(),
+                entity.getProfilePicturePath()
         );
     }
 

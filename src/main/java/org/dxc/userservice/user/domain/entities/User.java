@@ -30,7 +30,7 @@ import java.util.*;
  * The Step Builder enforces at compile time that all mandatory fields are provided
  * before {@code build()} can be called. Reconstitution from persistence is done
  * via {@link #reconstitute(UUID, ExternalAuthId, FirstName, LastName, Email, PhoneNumber,
- * Birthday, UserStatus, Set, Instant,TeamId)}.
+ * Birthday, UserStatus, Set, Instant, TeamId, Instant, String)}.
  *
  * <h3>Keycloak synchronization</h3>
  * <p>The domain does NOT call Keycloak directly. Instead, it raises domain events
@@ -59,6 +59,9 @@ public final class User extends AggregateRoot<UUID> {
 
     // ── Soft delete — null means not deleted ──────────────────────────────────
     private Instant deletedAt;
+
+    // ── Profile picture — storage key in object storage, null means none ─────
+    private String profilePicturePath;
 
     // ── Roles — managed via assignRole / revokeRole ───────────────────────────
     private final Set<UserRole> roles;
@@ -120,7 +123,8 @@ public final class User extends AggregateRoot<UUID> {
                  Set<UserRole> roles,
                  Instant createdAt,
                  TeamId teamId,
-                 Instant deletedAt) {
+                 Instant deletedAt,
+                 String profilePicturePath) {
         super(id);
         this.externalAuthId = externalAuthId;
         this.firstName = firstName;
@@ -133,6 +137,7 @@ public final class User extends AggregateRoot<UUID> {
         this.createdAt = createdAt;
         this.teamId = teamId;
         this.deletedAt = deletedAt;
+        this.profilePicturePath = profilePicturePath;
     }
 
     // =========================================================================
@@ -175,9 +180,10 @@ public final class User extends AggregateRoot<UUID> {
                                     Set<UserRole> roles,
                                     Instant createdAt,
                                     TeamId teamId,
-                                    Instant deletedAt) {
+                                    Instant deletedAt,
+                                    String profilePicturePath) {
         return new User(id, externalAuthId, firstName, lastName, email,
-                phone, birthday, status, roles, createdAt, teamId, deletedAt);
+                phone, birthday, status, roles, createdAt, teamId, deletedAt, profilePicturePath);
     }
 
     // =========================================================================
@@ -279,6 +285,32 @@ public final class User extends AggregateRoot<UUID> {
                 this.phone.value(),
                 this.birthday.value(),
                 Instant.now()));
+    }
+
+    // =========================================================================
+    // Domain operations — profile picture
+    // =========================================================================
+
+    /**
+     * Sets (or replaces) the storage key of the user's profile picture.
+     * The caller is responsible for uploading the file to object storage
+     * beforehand and deleting the previous object, if any, afterward —
+     * this method only records the resulting storage key.
+     *
+     * @param storagePath the object-storage key returned by the upload
+     * @throws InvalidEntityStateTransitionException if the user is DELETED
+     */
+    public void setProfilePicture(String storagePath) {
+        requireStatusNot("setProfilePicture", UserStatus.DELETED);
+        this.profilePicturePath = storagePath;
+    }
+
+    /**
+     * Clears the profile picture reference. The caller is responsible for
+     * deleting the underlying object from storage.
+     */
+    public void removeProfilePicture() {
+        this.profilePicturePath = null;
     }
 
     // =========================================================================
@@ -406,6 +438,10 @@ public final class User extends AggregateRoot<UUID> {
 
     public Instant getDeletedAt() {
         return deletedAt;
+    }
+
+    public String getProfilePicturePath() {
+        return profilePicturePath;
     }
 
     public boolean isDeleted() {

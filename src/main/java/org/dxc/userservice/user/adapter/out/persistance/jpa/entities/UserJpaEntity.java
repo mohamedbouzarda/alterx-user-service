@@ -107,6 +107,14 @@ public class UserJpaEntity extends BaseJpaEntity {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /**
+     * Object-storage key of the user's profile picture, or null if none is set.
+     * Same storage mechanism as alterx-change-service's attachments — see
+     * {@code S3CompatibleFileStorage}.
+     */
+    @Column(name = "profile_picture_path")
+    private String profilePicturePath;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
             name = "user_roles",

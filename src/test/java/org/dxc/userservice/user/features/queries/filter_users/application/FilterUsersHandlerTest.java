@@ -5,6 +5,7 @@ import org.dxc.userservice.shared.query.pagination.PageResult;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.filter_users.application.port.out.IFilterUsersReadModel;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
+import org.dxc.userservice.user.features.queries.shared.ProfilePictureUrlResolver;
 import org.dxc.userservice.user.features.queries.shared.mappers.UserDomainToDto;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +34,7 @@ class FilterUsersHandlerTest {
     @BeforeEach
     void setUp() {
         readModel = mock(IFilterUsersReadModel.class);
-        sut = new FilterUsersHandler(readModel, new UserDomainToDto());
+        sut = new FilterUsersHandler(readModel, new UserDomainToDto(mock(ProfilePictureUrlResolver.class)));
     }
 
     private static final PageQuery PAGE = PageQuery.defaultPage();

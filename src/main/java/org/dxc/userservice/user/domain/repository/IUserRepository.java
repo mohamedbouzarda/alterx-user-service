@@ -45,6 +45,15 @@ public interface IUserRepository {
     Optional<User> findById(UUID id);
 
     /**
+     * Returns the User aggregate for the given identity-provider subject, if it exists.
+     * Used to resolve the authenticated caller from their bearer token — for
+     * example when enforcing that a user only edits their own profile picture.
+     *
+     * @param externalAuthId the identity-provider subject (Keycloak UUID string)
+     */
+    Optional<User> findByExternalAuthId(String externalAuthId);
+
+    /**
      * Returns {@code true} if a user with the given email already exists.
      * Used as a fast existence check before calling the identity provider.
      *

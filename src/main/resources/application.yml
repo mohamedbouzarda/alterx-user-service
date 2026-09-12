@@ -214,3 +214,11 @@ keycloak:
   user-service-client:
     id: ${KEYCLOAK_USER_SERVICE_CLIENT_ID}
     secret: ${KEYCLOAK_USER_SERVICE_CLIENT_SECRET}
+
+# ── Object storage — profile pictures (same MinIO/S3-compatible mechanism
+# as alterx-change-service's attachment storage) ─────────────────────────
+object-storage:
+  endpoint: ${OBJECT_STORAGE_ENDPOINT}
+  access-key: ${OBJECT_STORAGE_ACCESS_KEY}
+  secret-key: ${OBJECT_STORAGE_SECRET_KEY}
+  bucket-name: ${OBJECT_STORAGE_BUCKET_NAME}

@@ -65,6 +65,13 @@ public class UserWriteJpaRepositoryAdapter implements IUserRepository {
      */
     @Override
     @Transactional(readOnly = true)
+    public Optional<User> findByExternalAuthId(String externalAuthId) {
+        return jpaRepository.findByExternalAuthId(externalAuthId)
+                .map(userMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public boolean existsByEmail(Email email) {
         return jpaRepository.existsByEmail(email.value());
     }

@@ -34,3 +34,9 @@ keycloak:
   user-service-client:
     id: user-service
     secret: test-secret
+
+object-storage:
+  endpoint: http://localhost:9000
+  access-key: test-access-key
+  secret-key: test-secret-key
+  bucket-name: user-service-test-profile-pictures

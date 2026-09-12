@@ -46,14 +46,14 @@ class UserTest {
         return User.reconstitute(
                 UUID.randomUUID(), EXT_ID,
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null);
+                UserStatus.ACTIVE, Set.of(), Instant.now(), null, null, null);
     }
 
     private static User reconstituteInactiveUser() {
         return User.reconstitute(
                 UUID.randomUUID(), EXT_ID,
                 FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                UserStatus.INACTIVE, Set.of(), Instant.now(), null, null);
+                UserStatus.INACTIVE, Set.of(), Instant.now(), null, null, null);
     }
 
     // =========================================================================
@@ -132,7 +132,7 @@ class UserTest {
             Instant created = Instant.now();
 
             User sut = User.reconstitute(id, EXT_ID, FIRST_NAME, LAST_NAME,
-                    EMAIL, PHONE, BIRTHDAY, UserStatus.INACTIVE, Set.of(UserRole.ADMIN), created, null, null);
+                    EMAIL, PHONE, BIRTHDAY, UserStatus.INACTIVE, Set.of(UserRole.ADMIN), created, null, null, null);
 
             assertThat(sut.getId()).isEqualTo(id);
             assertThat(sut.getExternalAuthId()).isEqualTo(EXT_ID);
@@ -304,7 +304,7 @@ class UserTest {
         void should_throw_when_user_already_holds_the_role() {
             User sut = User.reconstitute(
                     UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                    UserStatus.ACTIVE, Set.of(UserRole.ADMIN), Instant.now(), null, null);
+                    UserStatus.ACTIVE, Set.of(UserRole.ADMIN), Instant.now(), null, null, null);
 
             assertThatThrownBy(() -> sut.assignRole(UserRole.ADMIN))
                     .isInstanceOf(InvalidEntityStateTransitionException.class)
@@ -326,7 +326,7 @@ class UserTest {
         void should_throw_when_granting_admin_while_holding_another_role() {
             User sut = User.reconstitute(
                     UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                    UserStatus.ACTIVE, Set.of(UserRole.CHANGE_LEAD), Instant.now(), null, null);
+                    UserStatus.ACTIVE, Set.of(UserRole.CHANGE_LEAD), Instant.now(), null, null, null);
 
             assertThatThrownBy(() -> sut.assignRole(UserRole.ADMIN))
                     .isInstanceOf(InvalidEntityStateTransitionException.class)
@@ -338,7 +338,7 @@ class UserTest {
         void should_throw_when_granting_another_role_while_holding_admin() {
             User sut = User.reconstitute(
                     UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                    UserStatus.ACTIVE, Set.of(UserRole.ADMIN), Instant.now(), null, null);
+                    UserStatus.ACTIVE, Set.of(UserRole.ADMIN), Instant.now(), null, null, null);
 
             assertThatThrownBy(() -> sut.assignRole(UserRole.CHANGE_LEAD))
                     .isInstanceOf(InvalidEntityStateTransitionException.class)
@@ -350,7 +350,7 @@ class UserTest {
         void should_allow_combining_two_non_admin_roles() {
             User sut = User.reconstitute(
                     UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                    UserStatus.ACTIVE, Set.of(UserRole.CHANGE_LEAD), Instant.now(), null, null);
+                    UserStatus.ACTIVE, Set.of(UserRole.CHANGE_LEAD), Instant.now(), null, null, null);
 
             sut.assignRole(UserRole.TEAM_LEAD);
 
@@ -371,7 +371,7 @@ class UserTest {
         void should_remove_role_and_raise_role_revoked_event_when_user_holds_the_role() {
             User sut = User.reconstitute(
                     UUID.randomUUID(), EXT_ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE, BIRTHDAY,
-                    UserStatus.ACTIVE, Set.of(UserRole.TEAM_LEAD), Instant.now(), null, null);
+                    UserStatus.ACTIVE, Set.of(UserRole.TEAM_LEAD), Instant.now(), null, null, null);
 
             sut.revokeRole(UserRole.TEAM_LEAD);
 

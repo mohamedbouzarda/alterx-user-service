@@ -32,7 +32,7 @@ class GetDeletedUsersControllerTest extends AbstractControllerTest {
         return new DeletedUserResponse(
                 UUID.randomUUID(), "Fatima", "Zahrae",
                 "fatima@dxc.com", "+212600000000",
-                UserStatus.INACTIVE, Instant.now(), null, Instant.now());
+                UserStatus.INACTIVE, Instant.now(), null, Instant.now(), null);
     }
 
     @Nested

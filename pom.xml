@@ -208,6 +208,13 @@
 			<version>${shedlock.version}</version>
 		</dependency>
 
+		<!-- ─── Object storage — MinIO client (S3-compatible), same as alterx-change-service ─── -->
+		<dependency>
+			<groupId>io.minio</groupId>
+			<artifactId>minio</artifactId>
+			<version>8.6.0</version>
+		</dependency>
+
 		<!-- ─── Code generation — Lombok + MapStruct ─────────────── -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>
