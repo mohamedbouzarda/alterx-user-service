@@ -26,11 +26,12 @@ class GetUserByIdHandlerTest {
     private IGetUserByIdReadModel readModel;
     private GetUserByIdHandler    sut;
 
-    private static final UUID USER_ID = UUID.randomUUID();
+    private static final UUID   USER_ID = UUID.randomUUID();
+    private static final String AUTH_ID = UUID.randomUUID().toString();
 
     private static final UserDetailResponse RESPONSE = new UserDetailResponse(
             USER_ID,
-            UUID.randomUUID().toString(),
+            AUTH_ID,
             "Fatima",
             "Zahrae",
             "fatima@dxc.com",
@@ -55,13 +56,13 @@ class GetUserByIdHandlerTest {
 
         @BeforeEach
         void stubFindById() {
-            when(readModel.findById(USER_ID)).thenReturn(Optional.of(RESPONSE));
+            when(readModel.findByExternalAuthId(AUTH_ID)).thenReturn(Optional.of(RESPONSE));
         }
 
         @Test
         @DisplayName("should return the UserDetailResponse from the read model")
         void should_return_response_when_user_exists() {
-            UserDetailResponse result = sut.handle(new GetUserByIdQuery(USER_ID));
+            UserDetailResponse result = sut.handle(new GetUserByIdQuery(AUTH_ID));
 
             assertThat(result).isEqualTo(RESPONSE);
         }
@@ -69,7 +70,7 @@ class GetUserByIdHandlerTest {
         @Test
         @DisplayName("should return a response with the correct user ID")
         void should_return_response_with_correct_id_when_user_exists() {
-            UserDetailResponse result = sut.handle(new GetUserByIdQuery(USER_ID));
+            UserDetailResponse result = sut.handle(new GetUserByIdQuery(AUTH_ID));
 
             assertThat(result.id()).isEqualTo(USER_ID);
         }
@@ -81,13 +82,13 @@ class GetUserByIdHandlerTest {
 
         @BeforeEach
         void stubFindByIdEmpty() {
-            when(readModel.findById(USER_ID)).thenReturn(Optional.empty());
+            when(readModel.findByExternalAuthId(AUTH_ID)).thenReturn(Optional.empty());
         }
 
         @Test
         @DisplayName("should throw ResourceNotFoundException when the user does not exist")
         void should_throw_resource_not_found_exception_when_user_does_not_exist() {
-            assertThatThrownBy(() -> sut.handle(new GetUserByIdQuery(USER_ID)))
+            assertThatThrownBy(() -> sut.handle(new GetUserByIdQuery(AUTH_ID)))
                     .isInstanceOf(ResourceNotFoundException.class);
         }
     }

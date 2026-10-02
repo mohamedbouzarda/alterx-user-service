@@ -9,7 +9,6 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
-import java.util.UUID;
 
 @Repository
 @Transactional(readOnly = true)
@@ -25,8 +24,8 @@ public class GetUserByIdJpaAdapter implements IGetUserByIdReadModel {
     }
 
     @Override
-    public Optional<UserDetailResponse> findById(UUID id) {
-        return jpaRepository.findById(id).map(this::toDetailResponse);
+    public Optional<UserDetailResponse> findByExternalAuthId(String authId) {
+        return jpaRepository.findByExternalAuthId(authId).map(this::toDetailResponse);
     }
 
     private UserDetailResponse toDetailResponse(UserJpaEntity e) {

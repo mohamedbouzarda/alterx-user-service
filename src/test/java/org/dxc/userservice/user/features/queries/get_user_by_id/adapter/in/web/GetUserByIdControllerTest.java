@@ -30,13 +30,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>Covered scenarios:
  * <ul>
  *   <li>200 — user found, full {@link UserDetailResponse} body serialized</li>
+ *   <li>200 — accessible to an authenticated non-ADMIN caller (no role restriction)</li>
  *   <li>404 — handler throws {@link ResourceNotFoundException}</li>
  *   <li>401 — no Bearer token</li>
- *   <li>403 — authenticated user lacks the ADMIN role</li>
  * </ul>
  */
 @WebMvcTest(GetUserByIdController.class)
-@DisplayName("GET /api/v1/users/{id}")
+@DisplayName("GET /api/v1/users/{authId}")
 class GetUserByIdControllerTest extends AbstractControllerTest {
 
     @MockitoBean
@@ -44,13 +44,13 @@ class GetUserByIdControllerTest extends AbstractControllerTest {
 
     // ── Fixtures ──────────────────────────────────────────────────────────────
 
-    private static final UUID USER_ID =
-            UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
+    private static final UUID   USER_ID = UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc");
+    private static final String AUTH_ID = "kc-external-id";
 
     private UserDetailResponse sampleResponse() {
         return new UserDetailResponse(
                 USER_ID,
-                "kc-external-id",
+                AUTH_ID,
                 "Alice",
                 "Durand",
                 "alice.durand@example.com",
@@ -77,7 +77,7 @@ class GetUserByIdControllerTest extends AbstractControllerTest {
         void should_return_200_with_user_detail() throws Exception {
             when(handler.handle(any())).thenReturn(sampleResponse());
 
-            mockMvc.perform(get("/api/v1/users/{id}", USER_ID)
+            mockMvc.perform(get("/api/v1/users/{authId}", AUTH_ID)
                             .with(adminJwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value(USER_ID.toString()))
@@ -88,6 +88,16 @@ class GetUserByIdControllerTest extends AbstractControllerTest {
                     .andExpect(jsonPath("$.roles[0]").value("ADMIN"));
 
             verify(handler).handle(any());
+        }
+
+        @Test
+        @DisplayName("accessible to an authenticated non-ADMIN caller")
+        void should_return_200_for_non_admin_caller() throws Exception {
+            when(handler.handle(any())).thenReturn(sampleResponse());
+
+            mockMvc.perform(get("/api/v1/users/{authId}", AUTH_ID)
+                            .with(nonAdminJwt()))
+                    .andExpect(status().isOk());
         }
     }
 
@@ -103,19 +113,19 @@ class GetUserByIdControllerTest extends AbstractControllerTest {
         @DisplayName("handler throws ResourceNotFoundException → 404 with message")
         void should_return_404_when_user_does_not_exist() throws Exception {
             when(handler.handle(any()))
-                    .thenThrow(new ResourceNotFoundException("User", USER_ID));
+                    .thenThrow(new ResourceNotFoundException("User", AUTH_ID));
 
-            mockMvc.perform(get("/api/v1/users/{id}", USER_ID)
+            mockMvc.perform(get("/api/v1/users/{authId}", AUTH_ID)
                             .with(adminJwt()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.status").value(404))
                     .andExpect(jsonPath("$.message",
-                            containsString(USER_ID.toString())));
+                            containsString(AUTH_ID)));
         }
     }
 
     // =========================================================================
-    // Security — 401 / 403
+    // Security — 401
     // =========================================================================
 
     @Nested
@@ -125,18 +135,8 @@ class GetUserByIdControllerTest extends AbstractControllerTest {
         @Test
         @DisplayName("no Bearer token → 401 Unauthorized")
         void should_return_401_when_no_token() throws Exception {
-            mockMvc.perform(get("/api/v1/users/{id}", USER_ID))
+            mockMvc.perform(get("/api/v1/users/{authId}", AUTH_ID))
                     .andExpect(status().isUnauthorized());
-
-            verifyNoInteractions(handler);
-        }
-
-        @Test
-        @DisplayName("authenticated but non-ADMIN role → 403 Forbidden")
-        void should_return_403_when_role_is_not_admin() throws Exception {
-            mockMvc.perform(get("/api/v1/users/{id}", USER_ID)
-                            .with(nonAdminJwt()))
-                    .andExpect(status().isForbidden());
 
             verifyNoInteractions(handler);
         }

@@ -4,18 +4,17 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.annotation.security.RolesAllowed;
 import org.dxc.userservice.user.features.queries.get_user_by_id.application.GetUserByIdQuery;
 import org.dxc.userservice.user.features.queries.get_user_by_id.application.port.in.IGetUserByIdHandler;
 import org.dxc.userservice.user.features.queries.shared.dto.UserDetailResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.UUID;
-
 /**
  * REST controller for the GetUserById use case.
- * GET /api/v1/users/{id} — restricted to ADMIN role.
+ * GET /api/v1/users/{authId} — looks the target user up by their identity-provider
+ * subject (Keycloak external auth ID), not the internal database UUID. Open to
+ * any authenticated user — no role restriction.
  */
 @Tag(name = "Users", description = "User management operations")
 @RestController
@@ -28,16 +27,17 @@ public class GetUserByIdController {
         this.handler = handler;
     }
 
-    @Operation(summary = "Get a user by ID",
-            description = "Returns the full user profile including roles.")
+    @Operation(summary = "Get a user by their identity-provider (Auth) ID",
+            description = "Returns the full user profile including roles. Looked up by the "
+                        + "target's Keycloak external auth ID, not the internal database UUID. "
+                        + "Accessible to any authenticated user.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "User found"),
             @ApiResponse(responseCode = "404", description = "User not found"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
+            @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token")
     })
-    @GetMapping("/{id}")
-    @RolesAllowed("ADMIN")
-    public ResponseEntity<UserDetailResponse> getUserById(@PathVariable UUID id) {
-        return ResponseEntity.ok(handler.handle(new GetUserByIdQuery(id)));
+    @GetMapping("/{authId}")
+    public ResponseEntity<UserDetailResponse> getUserById(@PathVariable String authId) {
+        return ResponseEntity.ok(handler.handle(new GetUserByIdQuery(authId)));
     }
 }

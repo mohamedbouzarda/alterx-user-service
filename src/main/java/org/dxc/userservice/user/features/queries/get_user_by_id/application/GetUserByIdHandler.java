@@ -15,7 +15,7 @@ public class GetUserByIdHandler implements IGetUserByIdHandler {
 
     @Override
     public UserDetailResponse handle(GetUserByIdQuery query) {
-        return readModel.findById(query.userId())
-                .orElseThrow(() -> new ResourceNotFoundException("User", query.userId()));
+        return readModel.findByExternalAuthId(query.authId())
+                .orElseThrow(() -> new ResourceNotFoundException("User", query.authId()));
     }
 }
