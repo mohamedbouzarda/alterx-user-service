@@ -170,17 +170,6 @@ app:
         ROLE_ASSIGNED: ${app.kafka.topics.produced.notification-events}
         ROLE_REVOKED: ${app.kafka.topics.produced.notification-events}
         PASSWORD_RESET_REQUESTED: ${app.kafka.topics.produced.notification-events}
-  # ── First-ADMIN bootstrap — inert unless explicitly enabled for a
-  # deployment. See AdminBootstrapRunner: a no-op once an ADMIN already
-  # exists, safe to leave enabled across restarts. ─────────────────────────
-  bootstrap:
-    admin:
-      enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
-      first-name: ${BOOTSTRAP_ADMIN_FIRST_NAME:}
-      last-name: ${BOOTSTRAP_ADMIN_LAST_NAME:}
-      email: ${BOOTSTRAP_ADMIN_EMAIL:}
-      phone: ${BOOTSTRAP_ADMIN_PHONE:}
-      birthday: ${BOOTSTRAP_ADMIN_BIRTHDAY:1990-01-01}
 
 outbox:
   relay:
