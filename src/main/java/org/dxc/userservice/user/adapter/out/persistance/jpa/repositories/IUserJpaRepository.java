@@ -2,6 +2,7 @@ package org.dxc.userservice.user.adapter.out.persistance.jpa.repositories;
 
 import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.UserJpaEntity;
 import org.dxc.userservice.user.domain.enums.UserRole;
+import org.dxc.userservice.user.features.queries.shared.projections.IUserRoleAssignmentProjection;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +34,7 @@ public interface IUserJpaRepository
 
     @Query("""
             SELECT u.id                 AS id,
+                   u.externalAuthId     AS externalAuthId,
                    u.firstName          AS firstName,
                    u.lastName           AS lastName,
                    u.email              AS email,
@@ -47,6 +49,7 @@ public interface IUserJpaRepository
 
     @Query("""
             SELECT u.id                 AS id,
+                   u.externalAuthId     AS externalAuthId,
                    u.firstName          AS firstName,
                    u.lastName           AS lastName,
                    u.email              AS email,
@@ -62,6 +65,32 @@ public interface IUserJpaRepository
 
     @Query("SELECT u.teamId FROM UserJpaEntity u WHERE u.id = :userId")
     Optional<UUID> findTeamIdByUserId(@Param("userId") UUID userId);
+
+    /**
+     * Role assignments for a fixed set of users — one row per (user, role) pair.
+     * Scoped to already-resolved IDs (e.g. a single page from FilterUsers) so
+     * it never multiplies rows in a paginated query.
+     */
+    @Query("""
+            SELECT u.id AS userId, r AS role
+            FROM UserJpaEntity u JOIN u.roles r
+            WHERE u.id IN :ids
+            """)
+    List<IUserRoleAssignmentProjection> findRoleAssignmentsByUserIds(@Param("ids") List<UUID> ids);
+
+    /**
+     * Distinct team IDs among users holding a given role — used by
+     * {@code FilterUsersHandler} to resolve which teams a CHANGE_LEAD is
+     * allowed to see (only those in their own campus). Soft-deleted users are
+     * excluded automatically via {@code @SQLRestriction} on {@link UserJpaEntity},
+     * which is the desired behavior here (unlike the deleted-users listing).
+     */
+    @Query("""
+            SELECT DISTINCT u.teamId
+            FROM UserJpaEntity u JOIN u.roles r
+            WHERE r = :role AND u.teamId IS NOT NULL
+            """)
+    List<UUID> findDistinctTeamIdsByRole(@Param("role") UserRole role);
 
     // ── Soft-delete support — native queries bypass @SQLRestriction ───────────
 
@@ -100,6 +129,7 @@ public interface IUserJpaRepository
 
     @Query("""
             SELECT u.id                 AS id,
+                   u.externalAuthId     AS externalAuthId,
                    u.firstName          AS firstName,
                    u.lastName           AS lastName,
                    u.email              AS email,
@@ -117,6 +147,7 @@ public interface IUserJpaRepository
 
     @Query("""
             SELECT u.id                 AS id,
+                   u.externalAuthId     AS externalAuthId,
                    u.firstName          AS firstName,
                    u.lastName           AS lastName,
                    u.email              AS email,

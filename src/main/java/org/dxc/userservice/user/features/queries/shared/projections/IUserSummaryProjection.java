@@ -1,8 +1,10 @@
 package org.dxc.userservice.user.features.queries.shared.projections;
 
+import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -23,6 +25,9 @@ import java.util.UUID;
 public interface IUserSummaryProjection {
     UUID getId();
 
+    /** The identity-provider subject (Keycloak external auth ID) — needed to look this user up via GetUserById. */
+    String getExternalAuthId();
+
     String getFirstName();
 
     String getLastName();
@@ -39,4 +44,17 @@ public interface IUserSummaryProjection {
 
     /** Object-storage key of the profile picture, or {@code null} if none is set. */
     String getProfilePicturePath();
+
+    /**
+     * The user's assigned roles.
+     *
+     * <p>Default method returning an empty set — Spring Data's generated
+     * proxies for queries that don't select roles (e.g. {@code GetUsersByTeamIds})
+     * fall back to this. {@code FilterUsersJpaAdapter} is the only producer that
+     * currently overrides it, by wrapping the base projection with a real,
+     * separately-fetched role set (see {@code IUserRoleAssignmentProjection}).
+     */
+    default Set<UserRole> getRoles() {
+        return Set.of();
+    }
 }

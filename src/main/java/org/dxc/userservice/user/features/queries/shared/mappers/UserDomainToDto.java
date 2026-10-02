@@ -23,6 +23,7 @@ public class UserDomainToDto {
     public UserSummaryResponse toSummaryResponse(IUserSummaryProjection projection) {
         return new UserSummaryResponse(
                 projection.getId(),
+                projection.getExternalAuthId(),
                 projection.getFirstName(),
                 projection.getLastName(),
                 projection.getEmail(),
@@ -30,7 +31,8 @@ public class UserDomainToDto {
                 projection.getStatus(),
                 projection.getCreatedAt(),
                 projection.getTeamId(),
-                profilePictureUrlResolver.toUrl(projection.getProfilePicturePath())
+                profilePictureUrlResolver.toUrl(projection.getProfilePicturePath()),
+                projection.getRoles()
         );
     }
 }

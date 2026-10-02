@@ -1,8 +1,19 @@
 package org.dxc.userservice.user.features.queries.filter_users.adapter.in.web;
 
 import org.dxc.userservice.shared.query.pagination.PageResult;
+import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
+import org.dxc.userservice.user.domain.valueobjects.Birthday;
+import org.dxc.userservice.user.domain.valueobjects.Email;
+import org.dxc.userservice.user.domain.valueobjects.ExternalAuthId;
+import org.dxc.userservice.user.domain.valueobjects.FirstName;
+import org.dxc.userservice.user.domain.valueobjects.LastName;
+import org.dxc.userservice.user.domain.valueobjects.PhoneNumber;
+import org.dxc.userservice.user.domain.valueobjects.TeamId;
 import org.dxc.userservice.user.features.AbstractControllerTest;
+import org.dxc.userservice.user.features.queries.filter_users.application.FilterUsersQuery;
 import org.dxc.userservice.user.features.queries.filter_users.application.port.in.IFilterUsersHandler;
 import org.dxc.userservice.user.features.queries.shared.dto.UserSummaryResponse;
 import org.junit.jupiter.api.DisplayName;
@@ -12,9 +23,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -29,10 +44,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>200 — no filters, default pagination</li>
  *   <li>200 — all optional filters combined</li>
  *   <li>200 — custom pagination parameters</li>
+ *   <li>200 — CHANGE_LEAD caller, handler told to scope by campus</li>
  *   <li>400 — unknown status enum in query param</li>
  *   <li>400 — unknown role enum in query param</li>
  *   <li>401 — no Bearer token</li>
- *   <li>403 — authenticated user lacks the ADMIN role</li>
+ *   <li>403 — caller has neither ADMIN nor CHANGE_LEAD role</li>
  * </ul>
  */
 @WebMvcTest(FilterUsersController.class)
@@ -41,6 +57,9 @@ class FilterUsersControllerTest extends AbstractControllerTest {
 
     @MockitoBean
     private IFilterUsersHandler handler;
+
+    @MockitoBean
+    private IUserRepository userRepository;
 
     // ── Fixture ───────────────────────────────────────────────────────────────
 
@@ -55,10 +74,28 @@ class FilterUsersControllerTest extends AbstractControllerTest {
 
     private UserSummaryResponse alice() {
         return new UserSummaryResponse(
-                UUID.randomUUID(), "Alice", "Durand",
+                UUID.randomUUID(), "kc-alice", "Alice", "Durand",
                 "alice@example.com", "+33600000001",
                 UserStatus.ACTIVE, Instant.parse("2024-01-01T00:00:00Z"), null,
-                "https://storage.example/alice.png");
+                "https://storage.example/alice.png", Set.of());
+    }
+
+    private UserSummaryResponse aliceWithRoles(Set<UserRole> roles) {
+        return new UserSummaryResponse(
+                UUID.randomUUID(), "kc-alice", "Alice", "Durand",
+                "alice@example.com", "+33600000001",
+                UserStatus.ACTIVE, Instant.parse("2024-01-01T00:00:00Z"), null,
+                "https://storage.example/alice.png", roles);
+    }
+
+    private User changeLeadCaller(UUID teamId) {
+        return User.reconstitute(
+                UUID.randomUUID(), ExternalAuthId.of(UUID.randomUUID().toString()),
+                FirstName.of("Karim"), LastName.of("Bensaid"), Email.of("karim.bensaid@dxc.com"),
+                PhoneNumber.of("+212600000000"), Birthday.of(LocalDate.of(1990, 1, 1)),
+                UserStatus.ACTIVE, Set.of(UserRole.CHANGE_LEAD), Instant.now(),
+                teamId != null ? TeamId.of(teamId) : null, null, null
+        );
     }
 
     // =========================================================================
@@ -86,6 +123,19 @@ class FilterUsersControllerTest extends AbstractControllerTest {
         }
 
         @Test
+        @DisplayName("each user's assigned roles are included in the response")
+        void should_include_roles_in_response() throws Exception {
+            when(handler.handle(any())).thenReturn(
+                    pageOf(aliceWithRoles(Set.of(UserRole.CHANGE_LEAD, UserRole.TEAM_LEAD))));
+
+            mockMvc.perform(get("/api/v1/users")
+                            .with(adminJwt()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].roles", org.hamcrest.Matchers.containsInAnyOrder(
+                            "CHANGE_LEAD", "TEAM_LEAD")));
+        }
+
+        @Test
         @DisplayName("all optional filters combined → 200")
         void should_return_200_with_all_filters() throws Exception {
             when(handler.handle(any())).thenReturn(emptyPage());
@@ -96,7 +146,7 @@ class FilterUsersControllerTest extends AbstractControllerTest {
                             .param("lastName",  "Durand")
                             .param("email",     "alice@example.com")
                             .param("status",    "ACTIVE")
-                            .param("role",      "CHANGE_LEAD"))
+                            .param("roles",     "CHANGE_LEAD"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.content").isEmpty());
         }
@@ -114,6 +164,23 @@ class FilterUsersControllerTest extends AbstractControllerTest {
                             .param("sortBy",  "lastName")
                             .param("sortDir", "ASC"))
                     .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("CHANGE_LEAD caller → 200, and the handler is told to scope by campus")
+        void should_return_200_for_change_lead_caller() throws Exception {
+            UUID callerTeamId = UUID.randomUUID();
+            when(userRepository.findByExternalAuthId(any())).thenReturn(Optional.of(changeLeadCaller(callerTeamId)));
+            when(handler.handle(any())).thenReturn(emptyPage());
+
+            mockMvc.perform(get("/api/v1/users")
+                            .with(changeLeadJwt()))
+                    .andExpect(status().isOk());
+
+            org.mockito.ArgumentCaptor<FilterUsersQuery> captor = org.mockito.ArgumentCaptor.forClass(FilterUsersQuery.class);
+            verify(handler).handle(captor.capture());
+            assertThat(captor.getValue().callerIsChangeLead()).isTrue();
+            assertThat(captor.getValue().callerTeamId()).isEqualTo(callerTeamId);
         }
     }
 
@@ -142,7 +209,7 @@ class FilterUsersControllerTest extends AbstractControllerTest {
         void should_return_400_when_role_is_unknown() throws Exception {
             mockMvc.perform(get("/api/v1/users")
                             .with(adminJwt())
-                            .param("role", "SUPER_ADMIN"))
+                            .param("roles", "SUPER_ADMIN"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status").value(400));
 
@@ -180,10 +247,10 @@ class FilterUsersControllerTest extends AbstractControllerTest {
         }
 
         @Test
-        @DisplayName("non-ADMIN role → 403")
-        void should_return_403_when_role_is_not_admin() throws Exception {
+        @DisplayName("caller has neither ADMIN nor CHANGE_LEAD role → 403")
+        void should_return_403_when_role_is_neither_admin_nor_change_lead() throws Exception {
             mockMvc.perform(get("/api/v1/users")
-                            .with(nonAdminJwt()))
+                            .with(teamLeadJwt()))
                     .andExpect(status().isForbidden());
 
             verifyNoInteractions(handler);

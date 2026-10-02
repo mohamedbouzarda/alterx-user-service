@@ -14,6 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -44,10 +45,10 @@ class GetUsersByTeamIdsControllerTest extends AbstractControllerTest {
 
     private UserSummaryResponse alice() {
         return new UserSummaryResponse(
-                UUID.randomUUID(), "Alice", "Durand",
+                UUID.randomUUID(), "kc-alice", "Alice", "Durand",
                 "alice@dxc.com", "+33600000001",
                 UserStatus.ACTIVE, Instant.parse("2024-01-01T00:00:00Z"), null,
-                "https://storage.example/alice.png");
+                "https://storage.example/alice.png", Set.of());
     }
 
     // =========================================================================

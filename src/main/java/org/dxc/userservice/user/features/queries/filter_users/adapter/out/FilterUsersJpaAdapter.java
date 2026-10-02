@@ -4,8 +4,10 @@ import com.querydsl.core.types.Predicate;
 import org.dxc.userservice.user.adapter.out.persistance.jpa.predicates.UserPredicateBuilder;
 import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
 import org.dxc.userservice.shared.query.pagination.PageQuery;
+import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.features.queries.filter_users.application.UserFilter;
 import org.dxc.userservice.user.features.queries.filter_users.application.port.out.IFilterUsersReadModel;
+import org.dxc.userservice.user.features.queries.shared.UserRolesAttacher;
 import org.dxc.userservice.user.features.queries.shared.projections.IUserSummaryProjection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -26,9 +28,11 @@ import java.util.stream.Collectors;
 public class FilterUsersJpaAdapter implements IFilterUsersReadModel {
 
     private final IUserJpaRepository jpaRepository;
+    private final UserRolesAttacher  rolesAttacher;
 
-    public FilterUsersJpaAdapter(IUserJpaRepository jpaRepository) {
+    public FilterUsersJpaAdapter(IUserJpaRepository jpaRepository, UserRolesAttacher rolesAttacher) {
         this.jpaRepository = jpaRepository;
+        this.rolesAttacher = rolesAttacher;
     }
 
     @Override
@@ -40,12 +44,14 @@ public class FilterUsersJpaAdapter implements IFilterUsersReadModel {
                 .lastName(filter.lastName())
                 .email(filter.email())
                 .status(filter.status())
-                .role(filter.role())
+                .roles(filter.roles())
                 .teamId(filter.teamId())
+                .excludeId(filter.excludeUserId())
+                .teamIdIn(filter.teamIds())
                 .build();
 
         if (predicate == null)
-            return jpaRepository.findAllSummaries(pageable);
+            return withRoles(jpaRepository.findAllSummaries(pageable));
 
         var entityPage = jpaRepository.findAll(predicate, pageable);
 
@@ -63,7 +69,12 @@ public class FilterUsersJpaAdapter implements IFilterUsersReadModel {
                 .map(byId::get)
                 .filter(Objects::nonNull)
                 .toList();
-        return new PageImpl<>(ordered, pageable, entityPage.getTotalElements());
+        return withRoles(new PageImpl<>(ordered, pageable, entityPage.getTotalElements()));
+    }
+
+    @Override
+    public List<UUID> findDistinctTeamIdsByRole(UserRole role) {
+        return jpaRepository.findDistinctTeamIdsByRole(role);
     }
 
     private Pageable toPageable(PageQuery pageQuery) {
@@ -75,5 +86,13 @@ public class FilterUsersJpaAdapter implements IFilterUsersReadModel {
                 : Sort.by(pageQuery.sort().field()).descending();
 
         return PageRequest.of(pageQuery.page(), pageQuery.size(), sort);
+    }
+
+    private Page<IUserSummaryProjection> withRoles(Page<IUserSummaryProjection> page) {
+        if (page.isEmpty())
+            return page;
+
+        List<IUserSummaryProjection> withRoles = rolesAttacher.attach(page.getContent());
+        return new PageImpl<>(withRoles, page.getPageable(), page.getTotalElements());
     }
 }

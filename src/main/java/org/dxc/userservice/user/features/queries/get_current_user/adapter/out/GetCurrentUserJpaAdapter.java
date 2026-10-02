@@ -34,6 +34,7 @@ public class GetCurrentUserJpaAdapter implements IGetCurrentUserReadModel {
     private UserSummaryResponse toSummaryResponse(UserJpaEntity user) {
         return new UserSummaryResponse(
                 user.getId(),
+                user.getExternalAuthId(),
                 user.getFirstName(),
                 user.getLastName(),
                 user.getEmail(),
@@ -41,7 +42,8 @@ public class GetCurrentUserJpaAdapter implements IGetCurrentUserReadModel {
                 user.getStatus(),
                 user.getDomainCreatedAt(),
                 user.getTeamId(),
-                profilePictureUrlResolver.toUrl(user.getProfilePicturePath())
+                profilePictureUrlResolver.toUrl(user.getProfilePicturePath()),
+                user.getRoles()
         );
     }
 }

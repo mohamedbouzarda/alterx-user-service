@@ -2,11 +2,13 @@ package org.dxc.userservice.user.adapter.out.persistance.jpa.predicates;
 
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.Predicate;
+import com.querydsl.core.types.dsl.Expressions;
 import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.UserJpaEntity;
 import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.QUserJpaEntity;
 import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -26,7 +28,7 @@ import java.util.UUID;
  * Predicate predicate = UserPredicateBuilder.builder()
  *     .firstName("Fatima")
  *     .status(UserStatus.ACTIVE)
- *     .role(UserRole.CHANGE_LEAD)
+ *     .roles(Set.of(UserRole.CHANGE_LEAD, UserRole.TEAM_LEAD))
  *     .build();
  * repository.findAll(predicate, pageable);
  * }</pre>
@@ -82,11 +84,16 @@ public final class UserPredicateBuilder {
     }
 
     /**
-     * Filters by role membership — returns users who hold the given role.
+     * Filters by role membership — returns users who hold at least one of
+     * the given roles (OR semantics across the set).
      */
-    public UserPredicateBuilder role(UserRole role) {
-        if (role != null)
-            builder.and(USER.roles.contains(role));
+    public UserPredicateBuilder roles(Set<UserRole> roles) {
+        if (roles != null && !roles.isEmpty()) {
+            BooleanBuilder roleBuilder = new BooleanBuilder();
+            for (UserRole role : roles)
+                roleBuilder.or(USER.roles.contains(role));
+            builder.and(roleBuilder);
+        }
         return this;
     }
 
@@ -96,6 +103,32 @@ public final class UserPredicateBuilder {
     public UserPredicateBuilder teamId(UUID teamId) {
         if (teamId != null)
             builder.and(USER.teamId.eq(teamId));
+        return this;
+    }
+
+    /**
+     * Filters by team membership among a set of candidate teams — used to
+     * scope a CHANGE_LEAD's results to the team(s) in their own campus. Unlike
+     * every other predicate here, {@code null} and "empty" are NOT the same:
+     * {@code null} means "no restriction" (skipped, as usual), but an empty
+     * set is a deliberate "nothing matches" (the caller's campus has no
+     * eligible teams) and must force zero rows rather than being ignored.
+     */
+    public UserPredicateBuilder teamIdIn(Set<UUID> teamIds) {
+        if (teamIds == null)
+            return this;
+        builder.and(teamIds.isEmpty() ? Expressions.FALSE : USER.teamId.in(teamIds));
+        return this;
+    }
+
+    /**
+     * Excludes a single user by ID — used to keep the authenticated caller
+     * out of their own Users list, so they can never select themselves for
+     * (bulk) deletion. See {@code UserFilter#excludeUserId}.
+     */
+    public UserPredicateBuilder excludeId(UUID id) {
+        if (id != null)
+            builder.and(USER.id.ne(id));
         return this;
     }
 

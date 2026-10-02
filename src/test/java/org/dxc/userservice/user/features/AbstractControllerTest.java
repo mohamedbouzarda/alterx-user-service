@@ -87,7 +87,10 @@ public abstract class AbstractControllerTest {
 
     /**
      * Returns a JWT post-processor for an authenticated user who does NOT hold
-     * the {@code ADMIN} role. Use this for 403 Forbidden tests.
+     * the {@code ADMIN} role. Use this for 403 Forbidden tests — except on
+     * endpoints (like {@code FilterUsers}) that also allow {@code CHANGE_LEAD};
+     * use {@link #teamLeadJwt()} there instead, since this fixture's role would
+     * legitimately be granted access.
      */
     protected static JwtRequestPostProcessor nonAdminJwt() {
         return jwt()
@@ -95,6 +98,29 @@ public abstract class AbstractControllerTest {
                         .subject(UUID.randomUUID().toString())
                         .claim("realm_access", Map.of("roles", List.of("CHANGE_LEAD"))))
                 .authorities(new SimpleGrantedAuthority("ROLE_CHANGE_LEAD"));
+    }
+
+    /**
+     * Same shape as {@link #nonAdminJwt()} — kept as a distinct, clearly-named
+     * fixture for tests that exercise the CHANGE_LEAD role on purpose (e.g.
+     * asserting it's granted access), rather than "any non-admin".
+     */
+    protected static JwtRequestPostProcessor changeLeadJwt() {
+        return nonAdminJwt();
+    }
+
+    /**
+     * Returns a JWT post-processor for an authenticated user holding only the
+     * {@code TEAM_LEAD} role — neither ADMIN nor CHANGE_LEAD. Use this for 403
+     * Forbidden tests on endpoints that allow more than one role, where
+     * {@link #nonAdminJwt()}'s CHANGE_LEAD role would otherwise be granted access.
+     */
+    protected static JwtRequestPostProcessor teamLeadJwt() {
+        return jwt()
+                .jwt(b -> b
+                        .subject(UUID.randomUUID().toString())
+                        .claim("realm_access", Map.of("roles", List.of("TEAM_LEAD"))))
+                .authorities(new SimpleGrantedAuthority("ROLE_TEAM_LEAD"));
     }
 
     /**

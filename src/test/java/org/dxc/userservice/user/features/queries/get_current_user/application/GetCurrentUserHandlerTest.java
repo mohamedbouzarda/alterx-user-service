@@ -38,9 +38,9 @@ class GetCurrentUserHandlerTest {
     @DisplayName("given a matching Keycloak subject when handled then returns the profile and token roles")
     void given_matching_subject_when_handled_then_returns_profile_and_token_roles() {
         UserSummaryResponse profile = new UserSummaryResponse(
-                UUID.randomUUID(), "Alice", "Durand", "alice@example.com",
+                UUID.randomUUID(), "kc-alice", "Alice", "Durand", "alice@example.com",
                 "+33612345678", UserStatus.ACTIVE, Instant.EPOCH, UUID.randomUUID(),
-                "https://storage.example/alice.png");
+                "https://storage.example/alice.png", Set.of());
         when(readModel.findByExternalAuthId(EXTERNAL_AUTH_ID)).thenReturn(Optional.of(profile));
 
         CurrentUserResponse actual = sut.handle(new GetCurrentUserQuery(
