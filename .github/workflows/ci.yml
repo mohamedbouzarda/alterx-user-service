@@ -34,6 +34,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  DOCKER_BUILD_RECORD_UPLOAD: "false"
   REGISTRY: ghcr.io
   IMAGE_NAME: pfe-2026-org/alterx-user-service
   JAVA_VERSION: "21"
@@ -42,6 +43,8 @@ jobs:
   # Job 1: Test — compile, unit tests, integration tests
   test:
     name: Build & Test
+    # Pushes run verify in the image job, avoiding a cross-job JAR upload.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -58,10 +61,11 @@ jobs:
           cache: maven
 
       - name: Build and test
-        run: bash ./mvnw -B verify --no-transfer-progress
+        run: ./mvnw -B verify --no-transfer-progress
 
       - name: Upload test results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-results
@@ -69,15 +73,6 @@ jobs:
             target/surefire-reports/
             target/failsafe-reports/
           retention-days: 7
-
-      - name: Upload verified application JAR
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: application-jar
-          path: target/*.jar
-          if-no-files-found: error
-          retention-days: 1
 
   # Job 2: Security scan — secrets, dependencies, source code
   security-scan:
@@ -108,7 +103,7 @@ jobs:
           cache: 'maven'
 
       - name: Generate CycloneDX SBOM
-        run: bash ./mvnw org.cyclonedx:cyclonedx-maven-plugin:2.8.2:makeAggregateBom -DskipTests -B
+        run: ./mvnw org.cyclonedx:cyclonedx-maven-plugin:2.8.2:makeAggregateBom -DskipTests -B
 
       # Block only the severity levels defined by the security policy. Keep
       # reporting separate so Medium and lower findings remain visible without
@@ -134,6 +129,7 @@ jobs:
 
       - name: Upload Trivy Report as Artifact
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: trivy-security-report
@@ -143,8 +139,8 @@ jobs:
   # Job 3: Build, scan, sign, and push the container image.
   # Runs for pushes to main and version tags, never for pull requests.
   build-and-push:
-    name: Build, Scan & Push Image
-    needs: [test, security-scan]
+    name: Test, Build, Scan & Push Image
+    needs: [security-scan]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -172,11 +168,26 @@ jobs:
             exit 1
           }
 
-      - name: Download verified application JAR
-        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.7.1
         with:
-          name: application-jar
-          path: target
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Build and test
+        run: ./mvnw -B verify --no-transfer-progress
+
+      - name: Upload test results
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          retention-days: 7
 
       # Set up multi-arch build (ARM64 for OCI Ampere A1)
       - name: Set up QEMU
@@ -241,6 +252,7 @@ jobs:
 
       - name: Upload Trivy Image Report as Artifact
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: trivy-image-report
@@ -271,13 +283,16 @@ jobs:
           file: /tmp/image.tar
           format: cyclonedx-json
           output-file: sbom.cyclonedx.json
+          upload-release-assets: false
+          upload-artifact: false
 
       - name: Upload SBOM artifact
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom
           path: sbom.cyclonedx.json
-          retention-days: 90
+          retention-days: 7
 
       # Install Cosign
       - name: Install Cosign
