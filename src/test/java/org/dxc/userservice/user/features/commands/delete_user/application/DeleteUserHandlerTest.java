@@ -1,5 +1,6 @@
 package org.dxc.userservice.user.features.commands.delete_user.application;
 
+import org.dxc.userservice.shared.application.exceptions.BadRequestException;
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.shared.domain.events.IDomainEvent;
@@ -72,7 +73,7 @@ class DeleteUserHandlerTest {
     }
 
     private DeleteUserCommand validCommand() {
-        return new DeleteUserCommand(USER_ID);
+        return new DeleteUserCommand(USER_ID, null);
     }
 
     private User reconstituteUser(UserStatus status) {
@@ -258,6 +259,46 @@ class DeleteUserHandlerTest {
         void should_never_publish_events_when_user_is_already_deleted() {
             try { sut.handle(validCommand()); } catch (InvalidEntityStateTransitionException ignored) {}
 
+            verify(eventPublisher, never()).publishAll(any());
+        }
+    }
+
+    // =========================================================================
+    // Self-delete guard — the authenticated caller can never delete themselves
+    // =========================================================================
+
+    @Nested
+    @DisplayName("When the caller tries to delete their own account")
+    class WhenCallerTargetsThemselves {
+
+        @Test
+        @DisplayName("should throw BadRequestException when userId equals callerId")
+        void should_throw_bad_request_exception_when_target_is_the_caller() {
+            DeleteUserCommand command = new DeleteUserCommand(USER_ID, USER_ID);
+
+            assertThatThrownBy(() -> sut.handle(command))
+                    .isInstanceOf(BadRequestException.class);
+        }
+
+        @Test
+        @DisplayName("should never look up the target user when self-deletion is attempted")
+        void should_never_look_up_user_when_self_deletion_is_attempted() {
+            DeleteUserCommand command = new DeleteUserCommand(USER_ID, USER_ID);
+
+            try { sut.handle(command); } catch (BadRequestException ignored) {}
+
+            verify(userRepository, never()).findById(any());
+        }
+
+        @Test
+        @DisplayName("should never save, disable in the identity provider, or publish events when self-deletion is attempted")
+        void should_never_mutate_or_publish_when_self_deletion_is_attempted() {
+            DeleteUserCommand command = new DeleteUserCommand(USER_ID, USER_ID);
+
+            try { sut.handle(command); } catch (BadRequestException ignored) {}
+
+            verify(userRepository, never()).save(any());
+            verify(identityProviderPort, never()).disableUser(any());
             verify(eventPublisher, never()).publishAll(any());
         }
     }

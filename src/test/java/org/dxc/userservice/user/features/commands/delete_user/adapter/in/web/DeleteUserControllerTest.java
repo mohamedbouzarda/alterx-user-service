@@ -2,6 +2,7 @@ package org.dxc.userservice.user.features.commands.delete_user.adapter.in.web;
 
 import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundException;
 import org.dxc.userservice.shared.domain.exceptions.InvalidEntityStateTransitionException;
+import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.features.AbstractControllerTest;
 import org.dxc.userservice.user.features.commands.delete_user.application.port.in.IDeleteUserHandler;
 import org.junit.jupiter.api.DisplayName;
@@ -38,6 +39,9 @@ class DeleteUserControllerTest extends AbstractControllerTest {
 
     @MockitoBean
     private IDeleteUserHandler handler;
+
+    @MockitoBean
+    private IUserRepository userRepository;
 
     private static final UUID USER_ID =
             UUID.fromString("55555555-5555-5555-5555-555555555555");
