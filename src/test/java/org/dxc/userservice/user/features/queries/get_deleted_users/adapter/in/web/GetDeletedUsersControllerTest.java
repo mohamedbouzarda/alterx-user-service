@@ -1,5 +1,6 @@
 package org.dxc.userservice.user.features.queries.get_deleted_users.adapter.in.web;
 
+import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.AbstractControllerTest;
 import org.dxc.userservice.user.features.queries.get_deleted_users.application.DeletedUserResponse;
@@ -12,6 +13,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -30,9 +32,10 @@ class GetDeletedUsersControllerTest extends AbstractControllerTest {
 
     private DeletedUserResponse deletedUser() {
         return new DeletedUserResponse(
-                UUID.randomUUID(), "Fatima", "Zahrae",
+                UUID.randomUUID(), "kc-fatima", "Fatima", "Zahrae",
                 "fatima@dxc.com", "+212600000000",
-                UserStatus.INACTIVE, Instant.now(), null, Instant.now(), null);
+                UserStatus.INACTIVE, Instant.now(), null, Instant.now(), null,
+                Set.of(UserRole.INCIDENT_MANAGER));
     }
 
     @Nested
@@ -48,7 +51,8 @@ class GetDeletedUsersControllerTest extends AbstractControllerTest {
                             .with(adminJwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].firstName").value("Fatima"))
-                    .andExpect(jsonPath("$[0].email").value("fatima@dxc.com"));
+                    .andExpect(jsonPath("$[0].email").value("fatima@dxc.com"))
+                    .andExpect(jsonPath("$[0].roles", org.hamcrest.Matchers.contains("INCIDENT_MANAGER")));
         }
 
         @Test

@@ -102,6 +102,19 @@ public interface IUserJpaRepository
            nativeQuery = true)
     Optional<UserJpaEntity> findDeletedById(@Param("id") UUID id);
 
+    /**
+     * Same (user, role) pairs as {@link #findRoleAssignmentsByUserIds}, but
+     * native so it bypasses {@code @SQLRestriction("deleted_at IS NULL")} —
+     * the JPQL version silently returns nothing for soft-deleted users since
+     * Hibernate injects that restriction into every {@code UserJpaEntity}
+     * query. Needed by {@code GetDeletedUsers} to show the roles a user held
+     * before being deleted. Returns raw rows (not an interface projection)
+     * because native-query row-to-projection binding does not reliably
+     * convert the {@code role} varchar column to the {@link UserRole} enum.
+     */
+    @Query(value = "SELECT user_id, role FROM user_roles WHERE user_id IN :ids", nativeQuery = true)
+    List<Object[]> findRoleAssignmentsByUserIdsIncludingDeleted(@Param("ids") List<UUID> ids);
+
     @Query(value = "SELECT COUNT(*) FROM users WHERE team_id = :teamId AND deleted_at IS NULL",
            nativeQuery = true)
     long countActiveByTeamId(@Param("teamId") UUID teamId);

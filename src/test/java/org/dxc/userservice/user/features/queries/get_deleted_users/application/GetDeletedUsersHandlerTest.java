@@ -2,6 +2,7 @@ package org.dxc.userservice.user.features.queries.get_deleted_users.application;
 
 import org.dxc.userservice.user.adapter.out.persistance.jpa.entities.UserJpaEntity;
 import org.dxc.userservice.user.adapter.out.persistance.jpa.repositories.IUserJpaRepository;
+import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.enums.UserStatus;
 import org.dxc.userservice.user.features.queries.shared.ProfilePictureUrlResolver;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +16,10 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @DisplayName("GetDeletedUsersHandler")
@@ -92,6 +96,41 @@ class GetDeletedUsersHandlerTest {
             List<DeletedUserResponse> result = sut.handle(new GetDeletedUsersQuery());
 
             assertThat(result).isEmpty();
+        }
+
+        @Test
+        @DisplayName("should never query for role assignments")
+        void should_never_query_role_assignments() {
+            sut.handle(new GetDeletedUsersQuery());
+
+            verify(jpaRepository, never()).findRoleAssignmentsByUserIdsIncludingDeleted(anyList());
+        }
+    }
+
+    // =========================================================================
+    // Roles attached alongside deleted users
+    // =========================================================================
+
+    @Nested
+    @DisplayName("When a deleted user had roles assigned")
+    class WhenDeletedUserHadRoles {
+
+        private final UserJpaEntity entity = deletedEntity();
+
+        @BeforeEach
+        void stub() {
+            List<Object[]> rows = List.<Object[]>of(new Object[] { entity.getId(), UserRole.INCIDENT_MANAGER.name() });
+
+            when(jpaRepository.findAllDeleted()).thenReturn(List.of(entity));
+            when(jpaRepository.findRoleAssignmentsByUserIdsIncludingDeleted(List.of(entity.getId()))).thenReturn(rows);
+        }
+
+        @Test
+        @DisplayName("should include the roles the user held before being deleted")
+        void should_include_roles() {
+            List<DeletedUserResponse> result = sut.handle(new GetDeletedUsersQuery());
+
+            assertThat(result.get(0).roles()).containsExactly(UserRole.INCIDENT_MANAGER);
         }
     }
 }
