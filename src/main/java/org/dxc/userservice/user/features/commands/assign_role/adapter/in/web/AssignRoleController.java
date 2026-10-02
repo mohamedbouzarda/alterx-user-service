@@ -28,14 +28,16 @@ public class AssignRoleController {
         this.handler = handler;
     }
 
-    @Operation(summary = "Assign a role to a user",
-            description = "Assigns a realm role to the user in the system and the identity provider. " +
-                    "The role will appear in JWT tokens issued after this call.")
+    @Operation(summary = "Assign one or more roles to a user",
+            description = "Assigns one or more realm roles to the user in the system and the identity " +
+                    "provider in a single request, instead of calling this endpoint once per role. " +
+                    "All roles are applied atomically — if any one of them is rejected, none are " +
+                    "assigned. The role(s) will appear in JWT tokens issued after this call.")
     @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Role assigned successfully"),
-            @ApiResponse(responseCode = "400", description = "Invalid role value"),
+            @ApiResponse(responseCode = "204", description = "Role(s) assigned successfully"),
+            @ApiResponse(responseCode = "400", description = "Empty role list, or an invalid role value"),
             @ApiResponse(responseCode = "404", description = "User not found"),
-            @ApiResponse(responseCode = "422", description = "User already holds this role, is INACTIVE, or the assignment would combine ADMIN with another role (ADMIN is exclusive)"),
+            @ApiResponse(responseCode = "422", description = "User already holds one of the roles, is INACTIVE, or the assignment would combine ADMIN with another role (ADMIN is exclusive)"),
             @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required")
     })
     @PostMapping("/{id}/roles")
@@ -44,7 +46,7 @@ public class AssignRoleController {
             @PathVariable UUID id,
             @Valid @RequestBody AssignRoleRequest request) {
 
-        handler.handle(new AssignRoleCommand(id, request.role()));
+        handler.handle(new AssignRoleCommand(id, request.roles()));
         return ResponseEntity.noContent().build();
     }
 }

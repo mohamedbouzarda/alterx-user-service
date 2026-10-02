@@ -4,6 +4,7 @@ import org.dxc.userservice.shared.application.exceptions.ResourceNotFoundExcepti
 import org.dxc.userservice.shared.application.ports.out.IEventPublisher;
 import org.dxc.userservice.user.application.port.out.IIdentityProviderPort;
 import org.dxc.userservice.user.domain.entities.User;
+import org.dxc.userservice.user.domain.enums.UserRole;
 import org.dxc.userservice.user.domain.repository.IUserRepository;
 import org.dxc.userservice.user.features.commands.assign_role.application.port.in.IAssignRoleHandler;
 import org.slf4j.Logger;
@@ -15,11 +16,14 @@ import org.slf4j.LoggerFactory;
  * <h3>Orchestration sequence</h3>
  * <ol>
  *   <li>Load the User aggregate — fail if not found</li>
- *   <li>Assign role via domain method — raises RoleAssignedEvent,
- *       throws if user already holds the role or is INACTIVE</li>
- *   <li>Persist the updated aggregate</li>
- *   <li>Sync role assignment to the identity provider</li>
- *   <li>Publish domain events to the Outbox</li>
+ *   <li>Assign each requested role via the domain method, in order — each call
+ *       raises a RoleAssignedEvent and throws if the user already holds that
+ *       role, is INACTIVE, or the assignment would combine ADMIN with another
+ *       role. Since nothing is persisted yet at this point, a failure on any
+ *       one role aborts the whole request — no partial assignment.</li>
+ *   <li>Persist the updated aggregate once</li>
+ *   <li>Sync each role assignment to the identity provider</li>
+ *   <li>Publish all accumulated domain events to the Outbox in one call</li>
  * </ol>
  */
 public class AssignRoleHandler implements IAssignRoleHandler {
@@ -40,17 +44,19 @@ public class AssignRoleHandler implements IAssignRoleHandler {
 
     @Override
     public void handle(AssignRoleCommand command) {
-        log.info("Assigning role [{}] to user [{}]", command.role(), command.userId());
+        log.info("Assigning role(s) {} to user [{}]", command.roles(), command.userId());
 
         User user = userRepository.findById(command.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", command.userId()));
 
-        user.assignRole(command.role());
+        for (UserRole role : command.roles())
+            user.assignRole(role);
         userRepository.save(user);
 
-        identityProviderPort.assignRole(user.getExternalAuthId(), command.role());
+        for (UserRole role : command.roles())
+            identityProviderPort.assignRole(user.getExternalAuthId(), role);
         eventPublisher.publishAll(user.pullDomainEvents());
 
-        log.info("Role [{}] assigned to user [{}] successfully", command.role(), command.userId());
+        log.info("Role(s) {} assigned to user [{}] successfully", command.roles(), command.userId());
     }
 }

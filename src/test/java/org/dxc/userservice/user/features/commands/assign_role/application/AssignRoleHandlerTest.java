@@ -24,6 +24,7 @@ import org.mockito.InOrder;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -35,6 +36,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -74,7 +76,7 @@ class AssignRoleHandlerTest {
     }
 
     private AssignRoleCommand validCommand() {
-        return new AssignRoleCommand(USER_ID, ROLE);
+        return new AssignRoleCommand(USER_ID, Set.of(ROLE));
     }
 
     private User reconstituteUser(UserStatus status, Set<UserRole> roles) {
@@ -138,6 +140,64 @@ class AssignRoleHandlerTest {
             InOrder order = inOrder(userRepository, identityProviderPort);
             order.verify(userRepository).save(any(User.class));
             order.verify(identityProviderPort).assignRole(any(), any());
+        }
+    }
+
+    // =========================================================================
+    // Multiple roles in one request — the actual feature under test here
+    // =========================================================================
+
+    @Nested
+    @DisplayName("When the command carries multiple compatible roles")
+    class WhenAssigningMultipleRoles {
+
+        @BeforeEach
+        void stubFindById() {
+            when(userRepository.findById(USER_ID))
+                    .thenReturn(Optional.of(reconstituteUser(UserStatus.ACTIVE, Set.of())));
+        }
+
+        @Test
+        @DisplayName("should save the aggregate exactly once regardless of how many roles are assigned")
+        void should_save_aggregate_once_for_multiple_roles() {
+            sut.handle(new AssignRoleCommand(USER_ID, Set.of(UserRole.CHANGE_LEAD, UserRole.TEAM_LEAD)));
+
+            verify(userRepository, times(1)).save(any(User.class));
+        }
+
+        @Test
+        @DisplayName("should call the identity provider once per assigned role")
+        void should_call_identity_provider_once_per_role() {
+            sut.handle(new AssignRoleCommand(USER_ID, Set.of(UserRole.CHANGE_LEAD, UserRole.TEAM_LEAD)));
+
+            verify(identityProviderPort).assignRole(EXTERNAL_AUTH_ID, UserRole.CHANGE_LEAD);
+            verify(identityProviderPort).assignRole(EXTERNAL_AUTH_ID, UserRole.TEAM_LEAD);
+        }
+
+        @Test
+        @DisplayName("should publish one domain event per assigned role in a single publishAll call")
+        void should_publish_one_event_per_role_in_a_single_call() {
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<List<IDomainEvent>> captor = ArgumentCaptor.forClass(List.class);
+
+            sut.handle(new AssignRoleCommand(USER_ID, Set.of(UserRole.CHANGE_LEAD, UserRole.TEAM_LEAD)));
+
+            verify(eventPublisher, times(1)).publishAll(captor.capture());
+            assertThat(captor.getValue()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("should assign nothing when one of the requested roles combines ADMIN with another role")
+        void should_assign_nothing_when_one_role_violates_admin_exclusivity() {
+            AssignRoleCommand command = new AssignRoleCommand(
+                    USER_ID, new LinkedHashSet<>(List.of(UserRole.ADMIN, UserRole.TEAM_LEAD)));
+
+            assertThatThrownBy(() -> sut.handle(command))
+                    .isInstanceOf(InvalidEntityStateTransitionException.class);
+
+            verify(userRepository, never()).save(any());
+            verify(identityProviderPort, never()).assignRole(any(), any());
+            verify(eventPublisher, never()).publishAll(any());
         }
     }
 
@@ -250,7 +310,7 @@ class AssignRoleHandlerTest {
         @Test
         @DisplayName("should throw InvalidEntityStateTransitionException when granting ADMIN to a user who already holds another role")
         void should_throw_when_granting_admin_while_holding_another_role() {
-            AssignRoleCommand command = new AssignRoleCommand(USER_ID, UserRole.ADMIN);
+            AssignRoleCommand command = new AssignRoleCommand(USER_ID, Set.of(UserRole.ADMIN));
 
             assertThatThrownBy(() -> sut.handle(command))
                     .isInstanceOf(InvalidEntityStateTransitionException.class)
@@ -260,7 +320,7 @@ class AssignRoleHandlerTest {
         @Test
         @DisplayName("should never save when granting ADMIN would combine roles")
         void should_never_save_when_granting_admin_would_combine_roles() {
-            AssignRoleCommand command = new AssignRoleCommand(USER_ID, UserRole.ADMIN);
+            AssignRoleCommand command = new AssignRoleCommand(USER_ID, Set.of(UserRole.ADMIN));
 
             try { sut.handle(command); } catch (InvalidEntityStateTransitionException ignored) {}
 
@@ -270,7 +330,7 @@ class AssignRoleHandlerTest {
         @Test
         @DisplayName("should never call the identity provider when granting ADMIN would combine roles")
         void should_never_call_identity_provider_when_granting_admin_would_combine_roles() {
-            AssignRoleCommand command = new AssignRoleCommand(USER_ID, UserRole.ADMIN);
+            AssignRoleCommand command = new AssignRoleCommand(USER_ID, Set.of(UserRole.ADMIN));
 
             try { sut.handle(command); } catch (InvalidEntityStateTransitionException ignored) {}
 

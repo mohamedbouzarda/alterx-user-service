@@ -12,10 +12,12 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.Set;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,12 +28,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Covered scenarios:
  * <ul>
- *   <li>204 — happy path, role assigned successfully</li>
- *   <li>400 — {@code role} field is null (Bean Validation)</li>
- *   <li>400 — {@code role} value is an unknown enum constant</li>
+ *   <li>204 — happy path, single role assigned successfully</li>
+ *   <li>204 — happy path, multiple roles assigned in one request</li>
+ *   <li>400 — {@code roles} field is empty (Bean Validation)</li>
+ *   <li>400 — {@code roles} contains an unknown enum constant</li>
  *   <li>404 — handler throws {@link ResourceNotFoundException}</li>
  *   <li>422 — handler throws {@link InvalidEntityStateTransitionException}
- *             (user already holds the role, or account is INACTIVE)</li>
+ *             (user already holds a role, or account is INACTIVE)</li>
  *   <li>401 — no Bearer token</li>
  *   <li>403 — authenticated user lacks the ADMIN role</li>
  * </ul>
@@ -48,8 +51,8 @@ class AssignRoleControllerTest extends AbstractControllerTest {
     private static final UUID USER_ID =
             UUID.fromString("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
 
-    private String validBody(UserRole role) throws Exception {
-        return objectMapper.writeValueAsString(new AssignRoleRequest(role));
+    private String validBody(UserRole... roles) throws Exception {
+        return objectMapper.writeValueAsString(new AssignRoleRequest(Set.of(roles)));
     }
 
     // =========================================================================
@@ -73,6 +76,21 @@ class AssignRoleControllerTest extends AbstractControllerTest {
 
             verify(handler).handle(any());
         }
+
+        @Test
+        @DisplayName("assigns multiple compatible roles in a single request, returns 204 with no body")
+        void should_return_204_when_multiple_roles_are_assigned() throws Exception {
+            doNothing().when(handler).handle(any());
+
+            mockMvc.perform(post("/api/v1/users/{id}/roles", USER_ID)
+                            .with(adminJwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(validBody(UserRole.CHANGE_LEAD, UserRole.TEAM_LEAD)))
+                    .andExpect(status().isNoContent());
+
+            verify(handler).handle(argThat(command ->
+                    command.roles().equals(Set.of(UserRole.CHANGE_LEAD, UserRole.TEAM_LEAD))));
+        }
     }
 
     // =========================================================================
@@ -84,10 +102,10 @@ class AssignRoleControllerTest extends AbstractControllerTest {
     class ValidationErrors {
 
         @Test
-        @DisplayName("role field null → 400 with field error")
-        void should_return_400_when_role_is_null() throws Exception {
+        @DisplayName("roles field empty → 400 with field error")
+        void should_return_400_when_roles_is_empty() throws Exception {
             String body = """
-                    { "role": null }
+                    { "roles": [] }
                     """;
 
             mockMvc.perform(post("/api/v1/users/{id}/roles", USER_ID)
@@ -97,7 +115,7 @@ class AssignRoleControllerTest extends AbstractControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status").value(400))
                     .andExpect(jsonPath("$.errors", org.hamcrest.Matchers.hasItem(
-                            containsString("role"))));
+                            containsString("roles"))));
 
             verifyNoInteractions(handler);
         }
@@ -106,7 +124,7 @@ class AssignRoleControllerTest extends AbstractControllerTest {
         @DisplayName("unknown role value → 400 (Jackson deserialization failure)")
         void should_return_400_when_role_is_unknown_enum_value() throws Exception {
             String body = """
-                    { "role": "SUPER_ADMIN" }
+                    { "roles": ["SUPER_ADMIN"] }
                     """;
 
             mockMvc.perform(post("/api/v1/users/{id}/roles", USER_ID)
