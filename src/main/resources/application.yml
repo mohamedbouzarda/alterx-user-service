@@ -184,6 +184,12 @@ outbox:
 user-import:
   max-rows: 500
 
+user-bulk-delete:
+  max-ids: 200
+
+user-bulk-restore:
+  max-ids: 200
+
 springdoc:
   api-docs:
     path: /api-docs
