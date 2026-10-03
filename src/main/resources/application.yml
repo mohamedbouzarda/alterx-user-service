@@ -190,6 +190,9 @@ user-bulk-delete:
 user-bulk-restore:
   max-ids: 200
 
+user-export:
+  max-ids: 1000
+
 springdoc:
   api-docs:
     path: /api-docs
