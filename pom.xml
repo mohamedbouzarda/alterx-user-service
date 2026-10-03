@@ -37,6 +37,12 @@
              Tomcat version ahead of the next Spring Boot patch release. -->
 		<tomcat.version>10.1.59</tomcat.version>
 
+		<!-- CVE-2026-68497 / CVE-2026-89407 / CVE-2026-89425 / CVE-2026-91776 /
+             CVE-2026-91777 — jackson-core and jackson-databind 2.21.4 inherited from
+             the Spring Boot BOM are vulnerable. Overriding the BOM version aligns
+             every Jackson module, including those pulled by the Keycloak admin client. -->
+		<jackson-bom.version>2.21.7</jackson-bom.version>
+
 		<!-- Code generation -->
 		<mapstruct.version>1.6.3</mapstruct.version>
 		<lombok.version>1.18.36</lombok.version>
@@ -285,14 +291,15 @@
 			<!--
                 Overrides de sécurité pour des CVEs sur des dépendances
                 transitives non versionnées par le BOM Spring Boot/Cloud :
-                - bcprov-jdk18on (via spring-cloud-starter) : CVE-2025-14813
+                - bcprov-jdk18on (via spring-cloud-starter) : CVE-2025-14813,
+                  CVE-2026-8763, CVE-2026-13506
                 - commons-fileupload (via feign-form-spring) : CVE-2025-48976
                 - postgresql jdbc driver : CVE-2026-54291
             -->
 			<dependency>
 				<groupId>org.bouncycastle</groupId>
 				<artifactId>bcprov-jdk18on</artifactId>
-				<version>1.80.2</version>
+				<version>1.85</version>
 			</dependency>
 			<dependency>
 				<groupId>commons-fileupload</groupId>
