@@ -10,9 +10,11 @@ import org.dxc.userservice.user.domain.valueobjects.FirstName;
 import org.dxc.userservice.user.domain.valueobjects.LastName;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
+import org.keycloak.admin.client.resource.UserResource;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -122,9 +124,16 @@ public class KeycloakIdentityProviderAdapter implements IIdentityProviderPort {
 
     @Override
     public void setCampusAttribute(ExternalAuthId externalAuthId, UUID campusId) {
-        UserRepresentation user = new UserRepresentation();
-        user.setAttributes(Map.of("campus_id", List.of(campusId.toString())));
-        realm().users().get(externalAuthId.value()).update(user);
+        // Keycloak validates the whole user profile when `attributes` is sent: a body carrying
+        // only campus_id drops the other managed attributes (username, names, email) and is
+        // rejected with a 400. Read the account, merge the attribute, and send it back complete.
+        UserResource resource = realm().users().get(externalAuthId.value());
+        UserRepresentation user = resource.toRepresentation();
+        Map<String, List<String>> attributes = new HashMap<>();
+        if (user.getAttributes() != null) attributes.putAll(user.getAttributes());
+        attributes.put("campus_id", List.of(campusId.toString()));
+        user.setAttributes(attributes);
+        resource.update(user);
         log.info("campus_id [{}] set on user [{}]", campusId, externalAuthId.value());
     }
 
