@@ -27,11 +27,18 @@ public class GetUserAccessContextJpaAdapter implements IGetUserAccessContextRead
         return jpaRepository.findById(id).map(this::toAccessContext);
     }
 
+    @Override
+    public Optional<UUID> findTeamIdById(UUID id) {
+        return jpaRepository.findById(id).map(UserJpaEntity::getTeamId);
+    }
+
     private UserAccessContextResponse toAccessContext(UserJpaEntity e) {
         return new UserAccessContextResponse(
                 e.getId(),
                 e.getStatus() == UserStatus.ACTIVE,
-                e.getRoles().stream().map(Enum::name).collect(Collectors.toUnmodifiableSet())
+                e.getRoles().stream().map(Enum::name).collect(Collectors.toUnmodifiableSet()),
+                null,
+                e.getExternalAuthId()
         );
     }
 }

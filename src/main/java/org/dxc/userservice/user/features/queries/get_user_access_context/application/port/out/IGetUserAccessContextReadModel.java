@@ -7,4 +7,7 @@ import java.util.UUID;
 
 public interface IGetUserAccessContextReadModel {
     Optional<UserAccessContextResponse> findById(UUID id);
+
+    /** Team of the user, or empty when the user does not exist or has no team. */
+    Optional<UUID> findTeamIdById(UUID id);
 }
